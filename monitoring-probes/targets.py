@@ -6,8 +6,8 @@
 Edit this file, not scrape-configs.yaml. Only the standard library is used.
 
 Every probe in job blackbox runs from both vantage points: the blackbox
-exporter at JD and the one at LINDS (blackbox-exporter.yaml). So each target
-has two series, told apart by the label `vantage`, and a probe from the other
+exporter at JD and the one at LINDS (blackbox-exporter.yaml), except a target
+that only one site can reach (`vantages` below). So each target has two series, told apart by the label `vantage`, and a probe from the other
 site also tests the tunnel. Rules and panels that ask "is it up" take the
 max over `vantage` (up from somewhere); target:probe_success:max in
 rules.yaml is that. The labels of every probe_* series:
@@ -65,6 +65,7 @@ class Probe:
     alert: bool = True         # False: dashboard only
     job: str = "blackbox"
     group: str = "main"        # main (every 60 s) or dns (every 120 s)
+    vantages: tuple = ()       # probe from these only; empty: from every one of its group
 
 
 def web(target, url, healthy, site="jd"):
@@ -194,8 +195,13 @@ PROBES = [
     # --- Network devices -------------------------------------------------------
     # linds-switch-02 only shows here: PrometheusTargetDown already watches it
     # over SNMP.
+    # From JD only. The console is on VLAN 52 (10.0.52.0/24), and jd-router-01
+    # does not send that network to LINDS (LINDS-Ansible, the BGP prefix list
+    # JD-LANS): the exporter at LINDS gets "network is unreachable". Probed
+    # from there it failed always, and ProbeFailsFromOneSite counted it.
     Probe("jd-unifi-01", "network", "jd", "tls", "10.0.52.7:443",
-          "the UniFi console completes a TLS handshake with its device certificate", cert="device"),
+          "the UniFi console completes a TLS handshake with its device certificate", cert="device",
+          vantages=("jd",)),
     Probe("linds-switch-02", "network", "linds", "tls", "10.0.80.3:443",
           "the EdgeOS web UI completes a TLS handshake with its device certificate", cert="device", alert=False),
 
@@ -242,7 +248,8 @@ def q(v):
 
 def scrape_config(job, group, vantage):
     prefix, interval, _, comment = GROUPS[(job, group)]
-    probes = [p for p in PROBES if p.job == job and p.group == group]
+    probes = [p for p in PROBES if p.job == job and p.group == group
+              and (not p.vantages or vantage in p.vantages)]
     out = [
         "---",
         f"# {comment} From {vantage.upper()}.",
@@ -335,7 +342,8 @@ def markdown():
         severity = "critical" if p.kind in ("dns", "identity", "platform") else "warning"
         alert = ("MtlsGateAcceptsAnonymous" if p.job == "mtls-gate"
                  else f"ProbeTargetDown, {severity}" if p.alert else "dashboard only")
-        rows.append(f"| {p.target} | {p.kind} | {p.site} | `{p.address}` ({p.module}) | {p.healthy} | {alert} |")
+        only = f", from {' and '.join(v.upper() for v in p.vantages)} only" if p.vantages else ""
+        rows.append(f"| {p.target} | {p.kind} | {p.site} | `{p.address}` ({p.module}{only}) | {p.healthy} | {alert} |")
     return "\n".join(rows) + "\n"
 
 

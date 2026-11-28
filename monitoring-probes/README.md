@@ -121,7 +121,7 @@ Made by `python3 monitoring-probes/targets.py --markdown`.
 | jd-proxmox-02 https | hypervisor | jd | `https://10.0.50.246:8006/` (http_200) | the Proxmox web UI answers 200 with its device certificate | ProbeTargetDown, warning |
 | linds-proxmox-01 bmc | hypervisor | linds | `192.168.6.240:443` (tls) | the iDRAC completes a TLS handshake with its device certificate | dashboard only |
 | linds-proxmox-01 https | hypervisor | linds | `https://192.168.6.205:8006/` (http_200) | the Proxmox web UI answers 200 with its device certificate | ProbeTargetDown, warning |
-| jd-unifi-01 | network | jd | `10.0.52.7:443` (tls) | the UniFi console completes a TLS handshake with its device certificate | ProbeTargetDown, warning |
+| jd-unifi-01 | network | jd | `10.0.52.7:443` (tls, from JD only) | the UniFi console completes a TLS handshake with its device certificate | ProbeTargetDown, warning |
 | linds-switch-02 | network | linds | `10.0.80.3:443` (tls) | the EdgeOS web UI completes a TLS handshake with its device certificate | dashboard only |
 | kubernetes-api | platform | jd | `https://10.0.53.200:6443/readyz` (http_kube_api) | GET /readyz answers 200: the API server and etcd are ready | ProbeTargetDown, critical |
 | vault | platform | jd | `https://vault.linds.com.au/v1/sys/health` (http_200) | GET /v1/sys/health answers 200: initialised, unsealed and active (503 is sealed) | ProbeTargetDown, critical |
