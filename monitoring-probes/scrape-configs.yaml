@@ -802,14 +802,6 @@ spec:
         module: "tls"
         cert: "device"
         alert: "no"
-    # jd-unifi-01: the UniFi console completes a TLS handshake with its device certificate
-    - targets: ["10.0.52.7:443"]
-      labels:
-        target: "jd-unifi-01"
-        kind: "network"
-        site: "jd"
-        module: "tls"
-        cert: "device"
     # linds-switch-02: the EdgeOS web UI completes a TLS handshake with its device certificate
     - targets: ["10.0.80.3:443"]
       labels:
