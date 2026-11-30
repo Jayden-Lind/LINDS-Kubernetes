@@ -52,9 +52,10 @@ spec:
     # nfs-csi share is served over a network path Postgres shouldn't fsync
     # across, and CNPG recommends block storage. Only applies to NEW instance
     # PVCs - existing instances must be rebuilt one at a time to migrate.
-    # NOTE: democratic-csi creates zvols with sync=disabled (VPN tuning for the
-    # arr SQLite volumes); the postgres zvols are flipped back to sync=standard
-    # on jd-proxmox-02 so fsync durability holds.
+    # NOTE: democratic-csi creates the zfs-iscsi zvols with sync=disabled. An
+    # fsync returns once the write is in host RAM, and ZFS writes it to disk
+    # within 5 s, so a crash of jd-proxmox-02 can lose those seconds on both
+    # instances.
     storageClass: zfs-iscsi
   resources:
     # 8Gi fits both jd workers alongside existing requests; larger would only
