@@ -6,33 +6,34 @@ StorageClass lives in this repo; sanoid (config, gate script, opt-out list)
 is managed by LINDS-Ansible's `proxmox` role; the thin-provisioning settings
 exist only on the host. Applied 2026-09-10.
 
-## Sync writes: off on the whole pool
+## Sync writes: no cache flushes to the 870 EVO
 
-The `VM` pool root has `sync=disabled` (LINDS-Ansible `proxmox_zfs_datasets`),
-so every VM disk and every `nfs-csi` and `zfs-iscsi` volume inherits it;
-democratic-csi also sets it on each zvol it creates. ZFS acknowledges an
-`fsync` once the data is in RAM and writes it with the next transaction group
-(`zfs_txg_timeout`, 5 s).
+The `VM` pool is raidz1 of one Samsung 870 EVO, which has no power-loss
+protection, and two VK0600s, which flush in 0.17 ms. With normal flushes,
+every fsync on the pool waited for the 870 EVO. LINDS-Ansible's `proxmox`
+role (`proxmox_drive_no_flush`) installs a udev rule that stops the kernel
+sending cache flushes to the 870 EVO only; its write cache stays on.
 
-The pool's Samsung 870 EVO has no power-loss protection, so with
-`sync=standard` every fsync waited for that drive's cache flush. Measured on a
-16K test zvol on 2026-11-30:
+The pool keeps `sync=standard`, so ZFS acknowledges a sync write once it is on
+all three drives and flushed on the two VK0600s. A host crash loses nothing
+acknowledged: the drives keep power and the 870 EVO writes out its cache. If
+power fails, the 870 EVO can lose its cache; ZFS finds those blocks by checksum
+and rebuilds them from the other two members, as it would for one bad drive.
 
-| | `sync=standard` | `sync=disabled` |
+Measured on a 16K test zvol on 2026-11-30:
+
+| | All drives flushed | No flushes to the 870 EVO |
 |---|---|---|
-| 4K sync write | 2.955 ms | 0.039 ms |
-| 16K sync write | 2.940 ms | 0.065 ms |
-| Drive flushes | 18.6/s per drive | 0.4/s |
-| ZIL commits | 27.7/s | 0.1/s |
+| 4K sync write | 2.70 ms | 0.348 ms |
+| 16K sync write | 2.88 ms | 0.407 ms |
+| Flushes | 18.6/s per drive | 870 EVO 0/s, VK0600s 20/s each |
 
-The cost: if jd-proxmox-02 crashes, hangs or loses power, the writes of the
-last transaction group (at most about 5 s) are gone, although the
-applications were told they were durable. The pool itself stays consistent,
-so every volume comes back as it was a few seconds before the stop.
-
-`VM/truenas-nas/s3` keeps `sync=standard`. It backs jd-s3-01, which holds the
-Terraform state and the Postgres WAL archive, and a dropped write there would
-break them.
+The `zfs-iscsi` zvols are the exception: democratic-csi creates them with
+`sync=disabled`, so an fsync in a pod returns once the data is in host RAM,
+and the data reaches disk with the next ZFS transaction group (at most 5 s).
+A crash of jd-proxmox-02 can lose those seconds on those volumes.
+`VM/truenas-nas/s3` (jd-s3-01: Terraform state, Postgres WAL archive) sets
+`sync=standard` explicitly.
 
 ## Snapshots: sanoid, with a per-dataset opt-out
 
