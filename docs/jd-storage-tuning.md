@@ -6,6 +6,34 @@ StorageClass lives in this repo; sanoid (config, gate script, opt-out list)
 is managed by LINDS-Ansible's `proxmox` role; the thin-provisioning settings
 exist only on the host. Applied 2026-09-10.
 
+## Sync writes: off on the whole pool
+
+The `VM` pool root has `sync=disabled` (LINDS-Ansible `proxmox_zfs_datasets`),
+so every VM disk and every `nfs-csi` and `zfs-iscsi` volume inherits it;
+democratic-csi also sets it on each zvol it creates. ZFS acknowledges an
+`fsync` once the data is in RAM and writes it with the next transaction group
+(`zfs_txg_timeout`, 5 s).
+
+The pool's Samsung 870 EVO has no power-loss protection, so with
+`sync=standard` every fsync waited for that drive's cache flush. Measured on a
+16K test zvol on 2026-11-30:
+
+| | `sync=standard` | `sync=disabled` |
+|---|---|---|
+| 4K sync write | 2.955 ms | 0.039 ms |
+| 16K sync write | 2.940 ms | 0.065 ms |
+| Drive flushes | 18.6/s per drive | 0.4/s |
+| ZIL commits | 27.7/s | 0.1/s |
+
+The cost: if jd-proxmox-02 crashes, hangs or loses power, the writes of the
+last transaction group (at most about 5 s) are gone, although the
+applications were told they were durable. The pool itself stays consistent,
+so every volume comes back as it was a few seconds before the stop.
+
+`VM/truenas-nas/s3` keeps `sync=standard`. It backs jd-s3-01, which holds the
+Terraform state and the Postgres WAL archive, and a dropped write there would
+break them.
+
 ## Snapshots: sanoid, with a per-dataset opt-out
 
 sanoid takes a daily snapshot of everything under `VM/truenas-nas` (the NFS
