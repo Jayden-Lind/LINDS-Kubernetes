@@ -1,0 +1,37 @@
+resources:
+  - coredns.yaml
+
+  - argocd/ingress.yaml
+  - argocd/servicemonitor.yaml
+
+  - router/port-forward-reader.yaml
+
+  - monitoring/alerts.yaml
+  - monitoring/alertmanager-config.yaml
+  - monitoring/external-secret.yaml
+  - monitoring/pushgateway.yaml
+  - monitoring/proxmox-storage-health.yaml
+  - monitoring/router-metrics.yaml
+  - monitoring/router-dashboard.yaml
+  - monitoring/suricata-dashboard.yaml
+  - monitoring/dns-blocking-dashboard.yaml
+  - monitoring/network-devices-dashboard.yaml
+  - monitoring/logs-kubernetes-dashboard.yaml
+  - monitoring/logs-syslog-dashboard.yaml
+  - monitoring/logs-windows-dashboard.yaml
+  - monitoring/windows-security-alerts.yaml
+  - monitoring/router-vpn-alerts.yaml
+
+  - arr/arr.yaml
+  - arr/qbit-manage.yaml
+
+  - pdf/pdf.yaml
+  - pdf/ingress.yaml
+
+# The config of qbit_manage (arr/qbit-manage.yaml). The name gets a hash of
+# the content, so a change restarts the Deployment.
+configMapGenerator:
+  - name: qbit-manage-config
+    namespace: arr
+    files:
+      - config.yml=arr/qbit-manage-config.yaml

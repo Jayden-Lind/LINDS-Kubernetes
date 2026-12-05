@@ -1,0 +1,38 @@
+# The world volume, mounted at /config (world and admin/banned/permitted
+# lists).
+#
+# The name is a leftover: it was created to be adopted by the old chart's
+# volumeClaimTemplate, which derived it as saves-directory-<statefulset>-
+# <ordinal>. Kept anyway, because renaming it would mean copying the world to
+# a fresh claim for nothing - apps/valheim/statefulset.yaml just references it by
+# name.
+#
+# The layout the chart left behind is exactly what this image expects, so the
+# save is reused in place with nothing moved: worlds_local/Midgard/ (already
+# the Valheim 1.0 directory format, so no one-way conversion happens on first
+# start) plus adminlist.txt, bannedlist.txt and permittedlist.txt at the root.
+#
+# zfs-iscsi rather than NFS: a single-writer world save belongs on block
+# storage like the other stateful JD apps, and a zvol of its own gets its own
+# policy - sanoid dailies (14 kept, a rollback for griefing or a bad patch)
+# and TRIM via the StorageClass's discard mount option.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: saves-directory-valheim-0
+  annotations:
+    # Must exist before the StatefulSet (wave 0), or its template claim wins.
+    argocd.argoproj.io/sync-wave: "-1"
+    # This is the world. Never let a prune take it.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  storageClassName: zfs-iscsi
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      # Grown online from 5Gi on 2026-09-28, at 81% full, when most of it was
+      # the image's hourly world zips. Those are off since 2026-10-21 (BACKUPS
+      # in statefulset.yaml), so the world (~0.5 GB) alone uses this now.
+      # A claim can only grow - the API rejects a smaller request.
+      storage: 10Gi

@@ -187,7 +187,7 @@ spec:
               create: true
     - repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
       targetRevision: HEAD
-      path: nginx-ingress-mtls/
+      path: platform/nginx-ingress-mtls/
   ignoreDifferences:
     - kind: Service
       jqPathExpressions:

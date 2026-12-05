@@ -15,7 +15,7 @@ that retires it.
 | Coles and Aldi crawlers, catcrawl-viewer, catcrawl-vacuum | `catcrawl-coles-env-secret` (`default`) | `DB_PASSWORD` | `linds-keyvault/catcrawl-coles-env-secret` |
 | A developer machine, for running a crawler by hand | a local env file, never committed | `DB_PASSWORD` | — |
 
-All three ExternalSecrets (`external-secrets/secrets.yaml`) use
+All three ExternalSecrets (`platform/external-secrets/secrets.yaml`) use
 `refreshPolicy: OnChange`. That means **changing Vault changes nothing in the
 cluster by itself**: each ExternalSecret has to be told to sync. Skipping that
 step leaves the Secrets holding the old password, which works right up until

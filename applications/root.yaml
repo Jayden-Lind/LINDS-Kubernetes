@@ -22,7 +22,7 @@ spec:
   destination:
     server: "https://kubernetes.default.svc"
     namespace: argocd
-  # argocd-image-updater (image-updates/) does NOT write to git: it writes the
+  # argocd-image-updater (platform/image-updates/) does NOT write to git: it writes the
   # digest it resolves into the live child Application - as
   # spec.sources[].helm.parameters for a helm app, spec.sources[].kustomize.images
   # for a kustomize one. spec.sources is an atomic list, so a server-side apply

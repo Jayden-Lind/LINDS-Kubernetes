@@ -81,7 +81,7 @@ spec:
             enabled: true
     - repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
       targetRevision: HEAD
-      path: external-dns-public/
+      path: platform/external-dns-public/
   syncPolicy:
     automated:
       prune: true

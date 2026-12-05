@@ -30,7 +30,7 @@ spec:
           profiles:
             # CoreDNS only: put its site spread back when it has been lost.
             #
-            # coredns/coredns-topology.yaml spreads four replicas over
+            # platform/coredns/coredns-topology.yaml spreads four replicas over
             # `datacenter` as a preference (ScheduleAnyway, so a dead site
             # never blocks scheduling), and kube-dns is PreferSameZone so each
             # site answers its own lookups. The scheduler only applies that

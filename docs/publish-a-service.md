@@ -69,7 +69,7 @@ each client, and Cilium advertises the Service only from the nodes that run
 its pods. With `Cluster`, a connection that arrives on another node is
 source-NATed to that node's address.
 
-Give the pods a network policy. Copy `valheim/network-policy.yaml` and change
+Give the pods a network policy. Copy `apps/valheim/network-policy.yaml` and change
 the ports. It lets in the clients (`world`) on the Service's ports, and lets
 out only the cluster DNS and the internet on the ports that the application
 needs. A pod that is taken over then cannot reach the LAN, the other site, the
@@ -95,17 +95,17 @@ Do not forward a port for a web application. Put it behind the mTLS ingress:
 
 1. Give its Ingress the label or annotation `linds.com.au/mtls-mirror: "true"`.
    Kyverno makes a copy of the Ingress on the class `nginx-mtls`
-   (`kyverno/mirror-mtls-ingress.yaml`).
+   (`platform/kyverno/mirror-mtls-ingress.yaml`).
 2. Give its Ingress the annotation `public.linds.com.au/publish: "true"`.
    Kyverno copies it to the copy, and `external-dns-public` writes each host
    to Cloudflare as a CNAME to `jd.linds.com.au`.
 3. Add the application's pods to the egress rules of
-   `nginx-ingress-mtls/network-policy.yaml`, on the backend port.
+   `platform/nginx-ingress-mtls/network-policy.yaml`, on the backend port.
 
 The router has one forward for all web applications: WAN port 443 to the
 mTLS ingress (172.16.1.12). The ingress chooses the application by the host
 name that the client sends. A client must have a client certificate from
-`linds-ca` (`nginx-ingress-mtls/README.md`).
+`linds-ca` (`platform/nginx-ingress-mtls/README.md`).
 
 CAUTION: the copy is what makes an application reachable from the internet,
 not the DNS record. A client with a certificate reaches every host on

@@ -21,7 +21,7 @@ spec:
           annotations:
             cert-manager.io/cluster-issuer: linds-ca
             nginx.org/websocket-services: "home-assistant"
-            # Mirrored onto the mTLS ingress (kyverno/), and its host
+            # Mirrored onto the mTLS ingress (platform/kyverno/), and its host
             # published in Cloudflare (external-dns-public).
             linds.com.au/mtls-mirror: "true"
             public.linds.com.au/publish: "true"

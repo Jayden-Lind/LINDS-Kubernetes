@@ -7,36 +7,34 @@
   // .github/workflows/renovate.yaml, which runs Renovate for all of them).
   labels: ["renovate"],
 
-  // The argocd manager ships with NO default file patterns, so it does
-  // nothing until this is set. Scoped to the top level of applications/
-  // only, mirroring the root app-of-apps (recurse is off): apps parked in
-  // applications/disabled/ are not deployed, so they should not generate
-  // PRs either. .yml is here for applications/kube-prometheus.yml.
+  // The argocd manager has no default file patterns. This pattern is the top
+  // level of applications/ only, as the root application reads it: an
+  // application in applications/disabled/ is not deployed and gets no update.
   argocd: {
-    managerFilePatterns: ["/^applications/[^/]+\\.ya?ml$/"],
+    managerFilePatterns: ["/^applications/[^/]+\\.yaml$/"],
   },
 
   // Plain manifests with pinned image tags that argocd-image-updater does not
-  // track (it only handles the digest-strategy images in image-updates/).
-  // Scoped to the few files that carry a versioned tag; keycloak/ is left to
+  // track (it only handles the digest-strategy images in platform/image-updates/).
+  // Scoped to the few files that carry a versioned tag; apps/keycloak/ is left to
   // the regex manager below so the two don't both open PRs for config-cli.
   kubernetes: {
     managerFilePatterns: [
-      "/^base/monitoring/pushgateway\\.yaml$/",
-      "/^catcrawl/[^/]+\\.ya?ml$/",
+      "/^platform/base/monitoring/pushgateway\\.yaml$/",
+      "/^apps/catcrawl/[^/]+\\.ya?ml$/",
       // Valheim's server image. The tag is the wrapper scripts, not the game
       // version - the game is pulled from Steam at runtime - so this moves
       // rarely and never needs to be urgent.
-      "/^valheim/statefulset\\.yaml$/",
+      "/^apps/valheim/statefulset\\.yaml$/",
       // The Minecraft server image (itzg/minecraft-server, `<date>-java25`
       // tags). Also only the scripts and the Java runtime: Paper builds come
       // at each start, and the Minecraft version is VERSION in the file.
-      "/^minecraft/statefulset\\.yaml$/",
+      "/^apps/minecraft/statefulset\\.yaml$/",
       // snmp_exporter, ipmi_exporter and pve-exporter. After a snmp_exporter
-      // bump, regenerate monitoring-hardware/snmp/dell-health.yml (README).
-      "/^monitoring-hardware/[^/]+-exporter\\.yaml$/",
+      // bump, regenerate monitoring/hardware/snmp/dell-health.yml (README).
+      "/^monitoring/hardware/[^/]+-exporter\\.yaml$/",
       // qbit_manage. Read its release notes for config changes first.
-      "/^base/linds/deploy/qbit-manage\\.yml$/",
+      "/^platform/base/arr/qbit-manage\\.yaml$/",
     ],
   },
 
@@ -46,7 +44,7 @@
   customManagers: [
     {
       customType: "regex",
-      managerFilePatterns: ["/^keycloak/kustomization\\.yaml$/"],
+      managerFilePatterns: ["/^apps/keycloak/kustomization\\.yaml$/"],
       // All three raw.githubusercontent URLs carry the same version, so the
       // capture matches once per line and Renovate bumps them together.
       matchStrings: ["keycloak/keycloak-k8s-resources/(?<currentValue>[0-9.]+)/kubernetes/"],
@@ -55,19 +53,19 @@
     },
     {
       customType: "regex",
-      managerFilePatterns: ["/^keycloak/config-cli-job\\.yaml$/"],
+      managerFilePatterns: ["/^apps/keycloak/config-cli-job\\.yaml$/"],
       matchStrings: ["image: (?<depName>quay\\.io/adorsys/keycloak-config-cli):(?<currentValue>\\S+)"],
       datasourceTemplate: "docker",
     },
     {
       // The Valheim server's BepInEx plugin, pinned as a raw URL in the
-      // install-mods initContainer (see valheim/statefulset.yaml for why it
+      // install-mods initContainer (see apps/valheim/statefulset.yaml for why it
       // is fetched rather than committed). Merging the PR installs the new
       // version on the next pod start - the plugin only reaches the server
       // directory on a BepInEx or Valheim merge, so if the game has not moved
       // in the meantime, force one with DEBUG_REINSTALL_BEPINEX=true.
       customType: "regex",
-      managerFilePatterns: ["/^valheim/statefulset\\.yaml$/"],
+      managerFilePatterns: ["/^apps/valheim/statefulset\\.yaml$/"],
       matchStrings: ["fire-VA/FiresGhettoNetworking/(?<currentValue>v[0-9.]+)/plugins/"],
       depNameTemplate: "fire-VA/FiresGhettoNetworking",
       datasourceTemplate: "github-releases",
@@ -87,7 +85,7 @@
       // kustomization. Check the CNPG operator/plugin compatibility table
       // before merging a plugin minor.
       customType: "regex",
-      managerFilePatterns: ["/^postgresql/kustomization\\.yaml$/"],
+      managerFilePatterns: ["/^platform/postgresql/kustomization\\.yaml$/"],
       matchStrings: ["plugin-barman-cloud/releases/download/(?<currentValue>v[0-9.]+)/manifest\\.yaml"],
       depNameTemplate: "cloudnative-pg/plugin-barman-cloud",
       datasourceTemplate: "github-releases",
@@ -96,10 +94,10 @@
       // The Postgres cluster's own image. A CNPG Cluster names it in
       // spec.imageName, which the kubernetes manager does not read (it only
       // knows `image:`), so the pin sat at 18.4 while the vacuum CronJob's
-      // copy in catcrawl/ moved to 18.6. Merging restarts the instances one
+      // copy in apps/catcrawl/ moved to 18.6. Merging restarts the instances one
       // at a time with a switchover.
       customType: "regex",
-      managerFilePatterns: ["/^postgresql/postgres-cluster\\.yaml$/"],
+      managerFilePatterns: ["/^platform/postgresql/postgres-cluster\\.yaml$/"],
       matchStrings: [
         "imageName: (?<depName>ghcr\\.io/cloudnative-pg/postgresql):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)",
       ],
@@ -107,7 +105,7 @@
     },
   ],
 
-  // Container image tags are argocd-image-updater's job (image-updates/).
+  // Container image tags are argocd-image-updater's job (platform/image-updates/).
   // It writes the resolved digest into the live Application object, NOT into
   // git (writeBackConfig.method: argocd) - see the ignoreDifferences note in
   // applications/root.yaml. Renovate only ever touches
@@ -147,15 +145,15 @@
     },
     {
       // The cluster and the vacuum CronJob that runs psql from the same image
-      // (catcrawl/catcrawl-vacuum-cron.yaml) move in one PR.
+      // (apps/catcrawl/catcrawl-vacuum-cron.yaml) move in one PR.
       matchPackageNames: ["ghcr.io/cloudnative-pg/postgresql"],
       groupName: "postgresql",
     },
     {
       // Valheim is retired (replicas 0 since 2026-11-15, see
-      // valheim/statefulset.yaml), so no PRs for its image or its mod.
+      // apps/valheim/statefulset.yaml), so no PRs for its image or its mod.
       // Reverting the retirement commit removes this rule again.
-      matchFileNames: ["valheim/**"],
+      matchFileNames: ["apps/valheim/**"],
       enabled: false,
     },
     // loki and alloy (both in monitoring-loki.yaml) are deliberately NOT

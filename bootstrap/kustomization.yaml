@@ -9,7 +9,7 @@ resources:
   - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
 
 patches:
-  # TLS terminates at the nginx ingress (base/nginx/argocd.yml), so the
+  # TLS terminates at the nginx ingress (platform/base/argocd/ingress.yaml), so the
   # server runs plaintext HTTP behind it.
   #
   # Log levels: at info the repo server logs two lines for every gRPC call
@@ -46,7 +46,7 @@ patches:
   # so it is not secret; only the private key in Vault is.
   #
   # kustomize.buildOptions --enable-helm lets a kustomization render a Helm
-  # chart (helmCharts:) and patch its output. democratic-csi/ needs it: the
+  # chart (helmCharts:) and patch its output. platform/democratic-csi/ needs it: the
   # chart gives two containers no mount propagation for hostPath mounts.
   - patch: |-
       apiVersion: v1

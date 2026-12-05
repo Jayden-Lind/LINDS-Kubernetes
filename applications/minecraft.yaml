@@ -3,12 +3,12 @@ kind: Application
 metadata:
   name: minecraft
   namespace: argocd
-  # Back from applications/disabled/ on 2026-11-16, rebuilt on the valheim/
+  # Back from applications/disabled/ on 2026-11-16, rebuilt on the apps/valheim/
   # pattern: plain manifests, a zfs-iscsi world volume, a pinned image that
-  # Renovate bumps. The old ImageUpdater (image-updates/disabled/) is gone
+  # Renovate bumps. The old ImageUpdater (platform/image-updates/disabled/) is gone
   # rather than moved back: it followed `latest` by digest, and a game server
   # should only change when someone merges a bump - see
-  # minecraft/statefulset.yaml.
+  # apps/minecraft/statefulset.yaml.
 spec:
   project: default
   destination:
@@ -17,7 +17,7 @@ spec:
   source:
     repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
     targetRevision: HEAD
-    path: minecraft
+    path: apps/minecraft
   syncPolicy:
     automated:
       prune: true
