@@ -1,0 +1,31 @@
+---
+# The arr stack at LINDS: Sonarr, Radarr, Jackett, Bazarr, Maintainerr,
+# Tautulli, FlareSolverr and qbit_manage.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arr
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
+    targetRevision: HEAD
+    path: "apps/arr"
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: arr
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+      - ServerSideApply=true
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

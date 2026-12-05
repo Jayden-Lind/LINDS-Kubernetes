@@ -1,6 +1,6 @@
 # Alerts on logins, and on logs that stop, read from the logs in Loki.
-# They add to platform/base/monitoring/windows-security-alerts.yaml (attacks
-# on the domain) and platform/base/monitoring/router-vpn-alerts.yaml (VPN
+# They add to monitoring/core/windows-security-alerts.yaml (attacks
+# on the domain) and monitoring/core/router-vpn-alerts.yaml (VPN
 # logins). The first file tells how the ruler of Loki loads the rules.
 #
 # - Each alert has the label category="security". Alertmanager sends it to

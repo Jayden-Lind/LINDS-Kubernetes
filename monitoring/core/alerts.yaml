@@ -528,7 +528,7 @@ spec:
           # Coles refuses the crawler: three pages in a row failed in the browser
           # (catcrawl_coles_run_blocked). Alertmanager holds back the other alerts
           # of this group while this one fires
-          # (platform/base/monitoring/alertmanager-config.yaml).
+          # (monitoring/core/alertmanager-config.yaml).
           #
           # Only for six days after the run that reported it: the gauge stays at 1
           # until a later run pushes again.

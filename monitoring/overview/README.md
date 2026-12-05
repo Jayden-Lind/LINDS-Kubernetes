@@ -53,7 +53,7 @@ and the rest is `cluster`.
 | `StorageTrueNasReplicationErrors` | warning | The replication logged ERROR in the last day. | `log-rules.yaml` |
 | `WindowsShadowCopiesLost` | warning | Windows deleted or aborted shadow copies in the last day. | `log-rules.yaml` |
 
-The other backup alerts are in `platform/base/monitoring/`: `StorageBackblaze*`
+The other backup alerts are in `monitoring/core/`: `StorageBackblaze*`
 (the weekly Backblaze run) and `PostgreSQL*` (WAL archiving, failed base
 backups).
 

@@ -24,7 +24,7 @@ spec:
             kubeApiserverHistogram: false
             kubeApiserverSlos: false
             windows: false
-          # Alerts that platform/base/monitoring/alerts.yaml already raises for the same
+          # Alerts that monitoring/core/alerts.yaml already raises for the same
           # condition, sooner or naming what is affected. With both on, each
           # event notified twice. Each is listed under the rule there that
           # stands in for it. (Where the chart's rule was the better of the
@@ -261,7 +261,7 @@ spec:
                 memory: 128Mi
             dashboards:
               # ConfigMaps annotated grafana_folder=<name> land in that Grafana
-              # folder (platform/base/monitoring/*-dashboard.yaml -> "Logs") instead of
+              # folder (monitoring/core/*-dashboard.yaml -> "Logs") instead of
               # all piling into General.
               folderAnnotation: grafana_folder
               provider:
@@ -349,7 +349,7 @@ spec:
                       storage: 30Gi
         alertmanager:
           # Routes/receivers live in the AlertmanagerConfig CR
-          # (platform/base/monitoring/alertmanager-config.yaml). The chart's raw config
+          # (monitoring/core/alertmanager-config.yaml). The chart's raw config
           # path cannot reference the Discord webhook from a secret - the
           # operator's parser has no webhook_url_file - and it silently fell
           # back to a null config (no alerts delivered at all).
@@ -363,7 +363,7 @@ spec:
             # How long Alertmanager remembers the notifications it has sent
             # (and expired silences). An alert still firing is sent again once
             # this has passed, whatever its repeatInterval, so it is a year to
-            # match the route's (platform/base/monitoring/alertmanager-config.yaml):
+            # match the route's (monitoring/core/alertmanager-config.yaml):
             # every alert is sent once. The default is 120h. The notification
             # log is a few kilobytes, and it is on the volume below, so a
             # restart does not send everything again either.

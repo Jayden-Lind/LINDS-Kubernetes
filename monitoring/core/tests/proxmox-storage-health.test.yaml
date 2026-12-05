@@ -7,9 +7,9 @@
 # Discord shows - is the one worth pinning down.
 #
 #   yq 'select(.kind == "PrometheusRule") | .spec | del(.groups[].rules[].annotations.description)' \
-#     platform/base/monitoring/proxmox-storage-health.yaml > /tmp/proxmox-storage-health.rules.yaml
+#     monitoring/core/proxmox-storage-health.yaml > /tmp/proxmox-storage-health.rules.yaml
 #   promtool check rules /tmp/proxmox-storage-health.rules.yaml
-#   promtool test rules platform/base/monitoring/tests/proxmox-storage-health.test.yaml
+#   promtool test rules monitoring/core/tests/proxmox-storage-health.test.yaml
 #
 # Time starts at zero in each test, so timestamps below are small numbers.
 rule_files:

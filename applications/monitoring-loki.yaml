@@ -95,7 +95,7 @@ spec:
               delete_request_store: s3
             # The ruler runs the alert rules on logs every minute and sends
             # the alerts to Alertmanager. The rules are ConfigMaps with the
-            # label loki_rule (platform/base/monitoring/windows-security-alerts.yaml).
+            # label loki_rule (monitoring/core/windows-security-alerts.yaml).
             # The chart's rules sidecar writes them into /rules/fake (see
             # sidecar.rules below): with local storage the ruler reads
             # <directory>/<tenant>/*.yaml, and "fake" is the tenant when

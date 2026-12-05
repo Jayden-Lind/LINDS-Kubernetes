@@ -13,7 +13,7 @@
 #   with no "resolved" message.
 #
 # The rules sidecar in the Loki pod loads this ConfigMap (label loki_rule).
-# See platform/base/monitoring/windows-security-alerts.yaml.
+# See monitoring/core/windows-security-alerts.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

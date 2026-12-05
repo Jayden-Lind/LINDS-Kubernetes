@@ -29,11 +29,11 @@
       // Images that follow a tag such as `latest`. Each has the digest of the
       // tag in git, and Renovate merges a new digest by itself (the first
       // package rule).
-      "/^platform/base/arr/arr\\.yaml$/",
-      "/^platform/base/pdf/pdf\\.yaml$/",
+      "/^apps/arr/arr\\.yaml$/",
+      "/^apps/pdf/pdf\\.yaml$/",
       "/^apps/factorio/deployment\\.yaml$/",
       "/^apps/immich/immich\\.yaml$/",
-      "/^platform/base/monitoring/pushgateway\\.yaml$/",
+      "/^monitoring/core/pushgateway\\.yaml$/",
       "/^apps/catcrawl/[^/]+\\.ya?ml$/",
       // Valheim's server image. The tag is the wrapper scripts, not the game
       // version - the game is pulled from Steam at runtime - so this moves
@@ -47,7 +47,7 @@
       // bump, regenerate monitoring/hardware/snmp/dell-health.yml (README).
       "/^monitoring/hardware/[^/]+-exporter\\.yaml$/",
       // qbit_manage. Read its release notes for config changes first.
-      "/^platform/base/arr/qbit-manage\\.yaml$/",
+      "/^apps/arr/qbit-manage\\.yaml$/",
     ],
   },
 
@@ -145,8 +145,8 @@
       matchDatasources: ["docker"],
       matchUpdateTypes: ["digest"],
       matchFileNames: [
-        "platform/base/arr/arr.yaml",
-        "platform/base/pdf/pdf.yaml",
+        "apps/arr/arr.yaml",
+        "apps/pdf/pdf.yaml",
         "apps/factorio/deployment.yaml",
         "apps/immich/immich.yaml",
         "applications/home-assistant.yaml",

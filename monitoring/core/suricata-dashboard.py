@@ -1,6 +1,6 @@
 """Generate the Suricata Grafana dashboard (suricata-dashboard.yaml).
 
-    python3 platform/base/monitoring/suricata-dashboard.py > platform/base/monitoring/suricata-dashboard.yaml
+    python3 monitoring/core/suricata-dashboard.py > monitoring/core/suricata-dashboard.yaml
 
 Edit this file, not suricata-dashboard.yaml.
 
@@ -347,7 +347,7 @@ HEADER = """---
 # The Grafana dashboard sidecar reads it (label grafana_dashboard).
 #
 # GENERATED. Edit suricata-dashboard.py and make this file again:
-#   python3 platform/base/monitoring/suricata-dashboard.py > platform/base/monitoring/suricata-dashboard.yaml
+#   python3 monitoring/core/suricata-dashboard.py > monitoring/core/suricata-dashboard.yaml
 #
 # The panels use the labels hostname and event_type and the structured
 # metadata that Alloy attaches (applications/monitoring-loki.yaml: alert_*,

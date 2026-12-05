@@ -11,7 +11,7 @@
 # rules sidecar in the Loki pod loads every ConfigMap in this namespace that
 # has the label loki_rule.
 #
-# Routing (platform/base/monitoring/alertmanager-config.yaml): IngressSiteServerErrors
+# Routing (monitoring/core/alertmanager-config.yaml): IngressSiteServerErrors
 # goes to discord by the default route, with a "resolved" message. The other
 # two have category="security": they go to discord-security, which sends no
 # "resolved" message.

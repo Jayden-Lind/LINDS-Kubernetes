@@ -267,7 +267,7 @@ LI_COMPONENTS = "max by (component) (" + relabel(
 
 GUESTS = '{job="pve", id=~"(qemu|lxc)/.+"}'
 
-# Storage health (platform/base/monitoring/proxmox-storage-health.yaml): a textfile
+# Storage health (monitoring/core/proxmox-storage-health.yaml): a textfile
 # collector on each Proxmox host. Its alerts decide what is wrong, so the
 # status tiles here read ALERTS and cannot disagree with Discord.
 SH = 'job="proxmox-storage-health"'

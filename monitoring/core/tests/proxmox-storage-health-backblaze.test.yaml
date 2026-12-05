@@ -6,7 +6,7 @@
 # takes promtool many minutes over that time. Cut the rules out as that file
 # says, then:
 #
-#   promtool test rules platform/base/monitoring/tests/proxmox-storage-health-backblaze.test.yaml
+#   promtool test rules monitoring/core/tests/proxmox-storage-health-backblaze.test.yaml
 #
 # Time starts at zero in each test. backblaze-run writes its file at the end
 # of a run, and node_exporter serves it until the next run or a reboot.

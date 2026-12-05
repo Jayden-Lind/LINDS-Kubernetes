@@ -202,9 +202,9 @@ manager updates it.
 | `BlackboxProbesAllFailing` | critical | Every probe fails from both sites for 10 minutes: the probers, not the targets. `ProbeTargetDown` is held back meanwhile. |
 
 An exporter that does not answer its scrapes is `PrometheusTargetDown`
-(`platform/base/monitoring/alerts.yaml`), for each of its targets.
+(`monitoring/core/alerts.yaml`), for each of its targets.
 
-`platform/base/monitoring/alertmanager-config.yaml` routes them by the default route:
+`monitoring/core/alertmanager-config.yaml` routes them by the default route:
 each is sent once when it starts and once when it resolves. Two of its
 inhibit rules matter here:
 

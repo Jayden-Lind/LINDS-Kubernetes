@@ -1,6 +1,7 @@
 ---
-# Cluster-wide base resources (coredns config, ingresses, monitoring, misc
-# deployments). Previously named "argocd" - renamed to match what it deploys.
+# The small parts of the cluster that belong to no application: the CoreDNS
+# configuration, the ingress and the ServiceMonitors of Argo CD, and the account
+# that the routers use to read the Services.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

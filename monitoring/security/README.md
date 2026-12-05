@@ -42,7 +42,7 @@ the logs when they run.
 ## Alerts
 
 `rules.yaml` holds the alerts. Loki's ruler runs them (see
-`platform/base/monitoring/windows-security-alerts.yaml` for how the ruler is set up).
+`monitoring/core/windows-security-alerts.yaml` for how the ruler is set up).
 They have the label `category="security"`, so Alertmanager sends each one to
 the receiver `discord-security`, one time, with no "resolved" message.
 

@@ -17,8 +17,8 @@ generated=(
   monitoring/probes/dashboard.yaml
   monitoring/security/security-access-dashboard.yaml
   monitoring/security/security-overview-dashboard.yaml
-  platform/base/monitoring/dns-blocking-dashboard.yaml
-  platform/base/monitoring/suricata-dashboard.yaml
+  monitoring/core/dns-blocking-dashboard.yaml
+  monitoring/core/suricata-dashboard.yaml
 )
 
 python3 monitoring/hardware/dashboard.py > monitoring/hardware/dashboard.yaml
@@ -27,8 +27,8 @@ python3 monitoring/overview/dashboards.py > /dev/null
 python3 monitoring/probes/targets.py > monitoring/probes/scrape-configs.yaml
 python3 monitoring/probes/dashboard.py > monitoring/probes/dashboard.yaml
 python3 monitoring/security/dashboards.py > /dev/null
-python3 platform/base/monitoring/dns-blocking-dashboard.py > platform/base/monitoring/dns-blocking-dashboard.yaml
-python3 platform/base/monitoring/suricata-dashboard.py > platform/base/monitoring/suricata-dashboard.yaml
+python3 monitoring/core/dns-blocking-dashboard.py > monitoring/core/dns-blocking-dashboard.yaml
+python3 monitoring/core/suricata-dashboard.py > monitoring/core/suricata-dashboard.yaml
 
 if ! git diff --quiet -- "${generated[@]}"; then
   echo "These files are not up to date with their generator:"

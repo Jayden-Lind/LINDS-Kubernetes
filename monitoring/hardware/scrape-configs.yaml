@@ -13,7 +13,7 @@
 #             the snmp_exporter modules and community for that device
 #
 # A device that does not answer is up == 0, which PrometheusTargetDown
-# (platform/base/monitoring/alerts.yaml) reports, except IPMI: ipmi_exporter answers
+# (monitoring/core/alerts.yaml) reports, except IPMI: ipmi_exporter answers
 # the scrape itself and reports the BMC in ipmi_up (HardwareBmcUnreachable).
 ---
 apiVersion: monitoring.coreos.com/v1alpha1
