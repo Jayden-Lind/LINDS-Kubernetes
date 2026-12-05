@@ -150,7 +150,10 @@ doc**, and not in `platform/postgresql/` — anything under that path is owned b
 and `prune: true`:
 
 ```sh
-cat <<'EOF' | kubectl apply -f -
+# The image of the live cluster. A backup of one major version of PostgreSQL
+# does not restore on a different one.
+image=$(kubectl -n postgresql-linds get cluster linds-postgres -o jsonpath='{.spec.imageName}')
+cat <<'EOF' | sed "s|IMAGE_OF_THE_LIVE_CLUSTER|${image}|" | kubectl apply -f -
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
@@ -177,7 +180,7 @@ spec:
   # One instance, and far less memory than the live cluster's 8Gi x 2 — this
   # has to fit on a jd worker alongside everything already running there.
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie@sha256:802cb43a4d482acf1037b418e421c865b16959ba22e07f16fc003e06cb21084c
+  imageName: IMAGE_OF_THE_LIVE_CLUSTER
   resources:
     requests:
       memory: "2Gi"
