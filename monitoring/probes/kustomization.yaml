@@ -24,4 +24,4 @@ configMapGenerator:
 # so an update arrives as a PR like the other exporters'.
 images:
   - name: quay.io/prometheus/blackbox-exporter
-    newTag: v0.29.1
+    newTag: v0.30.0
