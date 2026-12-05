@@ -15,4 +15,3 @@ spec:
       targetPort: 27015
       protocol: TCP
       name: factorio-tcp
-

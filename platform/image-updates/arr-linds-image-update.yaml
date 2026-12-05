@@ -30,4 +30,3 @@ spec:
           manifestTargets:
             kustomize:
               name: linuxserver/sonarr
-

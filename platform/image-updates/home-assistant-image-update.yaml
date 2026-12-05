@@ -11,4 +11,3 @@ spec:
           imageName: ghcr.io/home-assistant/home-assistant:latest
           commonUpdateSettings:
             updateStrategy: digest
-

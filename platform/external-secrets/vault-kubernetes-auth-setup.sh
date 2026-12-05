@@ -27,7 +27,7 @@ ROLE="external-secrets"
 POLICY="external-secrets-read"
 
 echo "==> enabling the kubernetes auth method (if it is not enabled)"
-if ! vault auth list -format=json | grep -q '"kubernetes/"'; then
+if ! grep -q '"kubernetes/"' <<< "$(vault auth list -format=json)"; then
   vault auth enable kubernetes
 fi
 

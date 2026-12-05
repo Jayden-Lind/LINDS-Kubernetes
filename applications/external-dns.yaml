@@ -19,8 +19,8 @@ spec:
           - ingress
           - service
 
-        provider: 
-         name: rfc2136
+        provider:
+          name: rfc2136
 
         domainFilters:
           - linds.com.au
