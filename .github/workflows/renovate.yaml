@@ -17,7 +17,7 @@ name: Renovate
 #
 # Requires a RENOVATE_TOKEN secret that can push to all three repositories.
 # The default GITHUB_TOKEN cannot: it is scoped to this repository, and PRs it
-# opens do NOT trigger other workflows, so validate.yaml would never run on
+# opens do NOT trigger other workflows, so ci.yaml would never run on
 # them - use a PAT (repo scope) or a GitHub App token instead.
 
 permissions:
@@ -43,6 +43,14 @@ on:
     paths:
       - renovate.json5
       - .github/workflows/renovate.yaml
+  # Renovate merges a pull request of image digests by itself, but only on a
+  # run after the checks are complete. So run again when the checks of one of
+  # its branches are complete. The file of master runs, with no code of the
+  # pull request.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: ["renovate/**"]
 
 concurrency:
   group: renovate
@@ -50,6 +58,11 @@ concurrency:
 
 jobs:
   renovate:
+    # After CI: only when the checks passed, and not for a fork.
+    if: >-
+      github.event_name != 'workflow_run' || (
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository )
     runs-on: ubuntu-latest
     env:
       # To add a repository: list it here and commit a renovate.json5 to it.
