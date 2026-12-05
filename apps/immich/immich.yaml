@@ -881,7 +881,7 @@ spec:
             value: immich-valkey
           - name: TZ
             value: Australia/Melbourne
-          image: docker.io/valkey/valkey:9.1-alpine@sha256:b5ad35cc4be7a7a7188cbcc76dbd319dfa1b1d65b7bca00dbf67b1b6ca31aeff
+          image: docker.io/valkey/valkey:9.2-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
           imagePullPolicy: IfNotPresent
           resources:
             requests:
