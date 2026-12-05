@@ -38,6 +38,16 @@ The versions are in code: Talos, Kubernetes and Cilium in [LINDS-Terraform](http
 An application that is only a Helm chart has no folder: its values are in its
 file in `applications/`.
 
+## Checks
+
+GitHub Actions checks each pull request ([`.github/workflows/ci.yaml`](.github/workflows/ci.yaml)):
+
+- Each kustomization builds, and each manifest is valid for its schema.
+- The alert rules pass their unit tests: `.github/scripts/test-rules.sh`.
+- Each generated dashboard is up to date with its generator:
+  `.github/scripts/check-generated.sh`.
+- `yamllint`, `shellcheck` and `actionlint` find no problem.
+
 ## Bootstrap
 
 After building the cluster with [Terraform](https://github.com/Jayden-Lind/LINDS-Terraform/blob/main/proxmox/talos.tf), the cluster is hydrated with three `kubectl` commands:

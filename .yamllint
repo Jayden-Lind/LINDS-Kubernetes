@@ -1,0 +1,37 @@
+# The rules of yamllint for this repository. CI runs `yamllint .`.
+extends: default
+
+ignore: |
+  # A generator makes these files.
+  *dashboard*.yaml
+  monitoring/probes/scrape-configs.yaml
+  monitoring/hardware/snmp/dell-health.yml
+  # The chart cache of `kustomize build --enable-helm`.
+  platform/democratic-csi/charts/
+
+rules:
+  # Long lines are normal in manifests: URLs, expressions and annotations.
+  line-length: disable
+  document-start: disable
+  comments-indentation: disable
+  # A comment after a value needs one space, as most files here have.
+  comments:
+    min-spaces-from-content: 1
+  # `on:` in a workflow and "yes"/"no" strings in Helm values are not booleans.
+  truthy:
+    check-keys: false
+    allowed-values: ["true", "false", "yes", "no", "on", "off"]
+  indentation:
+    spaces: consistent
+    indent-sequences: whatever
+  braces:
+    max-spaces-inside: 1
+  brackets:
+    max-spaces-inside: 1
+  empty-lines:
+    max: 2
+  new-line-at-end-of-file:
+    # The last line of this file is the end of the Corefile. A new line there
+    # changes the ConfigMap.
+    ignore: |
+      platform/base/coredns.yaml

@@ -2,12 +2,13 @@ name: Renovate
 
 # Self-hosted Renovate for the three IaC repositories, run from this one place:
 #
-#   LINDS-Kubernetes  Helm chart targetRevisions in applications/, and the
-#                     other pins listed in renovate.json5. Merging to master
-#                     is what deploys - the root app-of-apps syncs from GitHub.
-#   LINDS-Terraform   providers, Talos, Kubernetes, Cilium. Merging deploys
-#                     nothing; the change lands at the next `terraform apply`.
-#   LINDS-Ansible     Galaxy roles and collections in requirements.yml.
+#   LINDS-Kubernetes  The charts in applications/, and the other versions in
+#                     renovate.json5. A merge to master deploys: Argo CD gets
+#                     the repository from GitHub.
+#   LINDS-Terraform   The providers, Talos, Kubernetes and Cilium. A merge of
+#                     Talos, Kubernetes or Cilium deploys at once.
+#   LINDS-Ansible     The collections and the Python packages. A merge runs
+#                     the check of each playbook with the new version.
 #
 # Each repository carries its own renovate.json5 and gets its own Dependency
 # Dashboard issue. Everything open, across all three:
@@ -18,6 +19,9 @@ name: Renovate
 # The default GITHUB_TOKEN cannot: it is scoped to this repository, and PRs it
 # opens do NOT trigger other workflows, so validate.yaml would never run on
 # them - use a PAT (repo scope) or a GitHub App token instead.
+
+permissions:
+  contents: read
 
 on:
   schedule:
@@ -54,7 +58,9 @@ jobs:
         Jayden-Lind/LINDS-Terraform,
         Jayden-Lind/LINDS-Ansible
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Renovate skips a repository it cannot write to with one log line and
       # still exits 0, so a token that has lost access to a repository would
@@ -75,7 +81,7 @@ jobs:
           done
           exit "${rc}"
 
-      - uses: renovatebot/github-action@v48.0.1
+      - uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
         with:
           token: ${{ secrets.RENOVATE_TOKEN }}
         env:
