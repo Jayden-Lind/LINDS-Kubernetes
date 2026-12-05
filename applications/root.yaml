@@ -23,28 +23,6 @@ spec:
   destination:
     server: "https://kubernetes.default.svc"
     namespace: argocd
-  # The image updater writes the digest of an image into the live child
-  # Application: spec.sources[].helm.parameters for a Helm application,
-  # spec.sources[].kustomize for a kustomize one. Without these lines, each
-  # sync of the root removes the digest, and the pod restarts with a different
-  # image.
-  #
-  # CAUTION: Do not add a kustomize block to an Application in applications/.
-  # The second expression hides it from the root, so Argo CD never applies it.
-  #
-  # WARNING: These lines do not help when the manifest of an Application
-  # changes. spec.sources is a list, so Argo CD replaces it as a whole, and
-  # the digest goes. The pods of immich and plex-jd then restart on the image
-  # that git names, and again when the image updater writes the digest back.
-  # Before such a change, save the Application
-  # (kubectl -n argocd get application <name> -o json). After the sync, put
-  # the saved kustomize or helm.parameters value back.
-  ignoreDifferences:
-    - group: argoproj.io
-      kind: Application
-      jqPathExpressions:
-        - '.spec.sources[]? | select(.helm.parameters) | .helm.parameters'
-        - '.spec.sources[]? | select(.kustomize) | .kustomize'
   syncPolicy:
     automated:
       prune: true
@@ -52,9 +30,6 @@ spec:
     syncOptions:
       - ApplyOutOfSyncOnly=true
       - ServerSideApply=true
-      # ignoreDifferences only stops the self-heal. This option keeps the digest
-      # in a sync that a change in applications/ starts.
-      - RespectIgnoreDifferences=true
     retry:
       limit: 5
       backoff:

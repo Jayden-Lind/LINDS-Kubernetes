@@ -21,12 +21,18 @@
     managerFilePatterns: ["/^applications/[^/]+\\.yaml$/"],
   },
 
-  // Plain manifests with pinned image tags that argocd-image-updater does not
-  // track (it only handles the digest-strategy images in platform/image-updates/).
-  // Scoped to the few files that carry a versioned tag; apps/keycloak/ is left to
-  // the regex manager below so the two don't both open PRs for config-cli.
+  // The manifests that name an image. The kubernetes manager has no default
+  // file patterns. apps/keycloak/ is left to the regex manager below, so that
+  // the two do not both open pull requests for config-cli.
   kubernetes: {
     managerFilePatterns: [
+      // Images that follow a tag such as `latest`. Each has the digest of the
+      // tag in git, and Renovate merges a new digest by itself (the first
+      // package rule).
+      "/^platform/base/arr/arr\\.yaml$/",
+      "/^platform/base/pdf/pdf\\.yaml$/",
+      "/^apps/factorio/deployment\\.yaml$/",
+      "/^apps/immich/immich\\.yaml$/",
       "/^platform/base/monitoring/pushgateway\\.yaml$/",
       "/^apps/catcrawl/[^/]+\\.ya?ml$/",
       // Valheim's server image. The tag is the wrapper scripts, not the game
@@ -49,6 +55,18 @@
   // neither Keycloak version is visible by default: one lives in a remote
   // kustomize URL, the other in a Job's image tag. These bring them in scope.
   customManagers: [
+    {
+      // The image of a Helm application (Home Assistant, Plex) is a value in
+      // its Application, below a comment that names the image:
+      //   # renovate: datasource=docker depName=<image>
+      //   image:
+      //     tag: <tag>@sha256:<digest>
+      customType: "regex",
+      managerFilePatterns: ["/^applications/[^/]+\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+image:\\s+tag: (?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+      ],
+    },
     {
       customType: "regex",
       managerFilePatterns: ["/^apps/keycloak/kustomization\\.yaml$/"],
@@ -112,15 +130,34 @@
     },
   ],
 
-  // Container image tags are argocd-image-updater's job (platform/image-updates/).
-  // It writes the resolved digest into the live Application object, NOT into
-  // git (writeBackConfig.method: argocd) - see the ignoreDifferences note in
-  // applications/root.yaml. Renovate only ever touches
-  // spec.source[s].targetRevision, so the two still don't collide.
   // Majors raise PRs like anything else - no dashboard approval gate. They
   // still get their own branch (separateMajorMinor), so a major sitting
   // unmerged doesn't hold up minor/patch bumps for the same chart.
   packageRules: [
+    {
+      // The images that follow a tag. When the tag moves, Renovate puts the
+      // new digests in one pull request and merges it when the checks pass.
+      // No person reviews it: these applications always ran the newest image
+      // of their tag. A new version of a tag (immich v4, valkey 9.2) is a
+      // normal pull request.
+      // Not here on purpose: PostgreSQL and the game servers with a version
+      // tag. A person merges those.
+      matchDatasources: ["docker"],
+      matchUpdateTypes: ["digest"],
+      matchFileNames: [
+        "platform/base/arr/arr.yaml",
+        "platform/base/pdf/pdf.yaml",
+        "apps/factorio/deployment.yaml",
+        "apps/immich/immich.yaml",
+        "applications/home-assistant.yaml",
+        "applications/plex-jd.yaml",
+      ],
+      groupName: "image digests",
+      automerge: true,
+      // GitHub merges by itself only with a branch rule that requires the
+      // checks, and this repository has none. Renovate does the merge.
+      platformAutomerge: false,
+    },
     {
       // Controller and scale sets must move together, and three files hold
       // the same version. Regex matches the OCI packageName, e.g.

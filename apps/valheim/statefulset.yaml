@@ -128,8 +128,7 @@ spec:
         - name: valheim
           # Renovate bumps this (renovate.json5). It is NOT the game version -
           # the game comes from SteamCMD at runtime - so this only moves when
-          # the wrapper scripts change, and it is deliberately not watched by
-          # argocd-image-updater any more.
+          # the wrapper scripts change.
           image: ghcr.io/community-valheim-tools/valheim-server:1.4.1@sha256:f34d67ba8023e343b10ffda0144759a8c8d986f276510460315a01051bed8a6d
           imagePullPolicy: IfNotPresent
           env:

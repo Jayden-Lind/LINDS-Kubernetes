@@ -15,6 +15,9 @@ spec:
       helm:
         values: |
           nameOverride: plex-jd
+          # renovate: datasource=docker depName=plexinc/pms-docker
+          image:
+            tag: latest@sha256:78be67b5a53da4ca21c9c78614486b9e54a39715f2c4eb558b451c7ff49e02ff
           ingress:
             enabled: true
             ingressClassName: nginx
