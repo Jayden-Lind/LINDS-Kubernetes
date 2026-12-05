@@ -90,6 +90,7 @@ that missed step 4 would otherwise go unnoticed until its crawl fails. This
 pod uses the database's own image and is deleted as soon as it exits:
 
 ```sh
+image=$(kubectl -n postgresql-linds get cluster linds-postgres -o jsonpath='{.spec.imageName}')
 for s in catcrawl-env-secret catcrawl-coles-env-secret; do
 kubectl apply -n default -f - <<POD
 apiVersion: v1
@@ -99,7 +100,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: psql
-      image: ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie@sha256:802cb43a4d482acf1037b418e421c865b16959ba22e07f16fc003e06cb21084c
+      image: ${image}
       command: [psql, --no-psqlrc, --dbname=catcrawl, --command=SELECT current_user]
       env:
         - { name: PGHOST,     valueFrom: { secretKeyRef: { name: $s, key: DB_HOST } } }

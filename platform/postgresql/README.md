@@ -13,7 +13,7 @@ plugin** (CNPG-I).
 ## Image pinning (important)
 
 `spec.imageName` is pinned to an exact tag **plus digest**
-(e.g. `18.4-standard-trixie@sha256:…`). Never use a floating tag like `:18` —
+(for example `19.0-standard-trixie@sha256:…`). Never use a floating tag like `:18` —
 nodes pull it at different times, so instances end up on different builds. This
 bit us once: the primary had pgvector 0.8.1 while the DB catalog was at 0.8.2,
 and Immich refused to start.
