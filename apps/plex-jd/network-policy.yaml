@@ -1,17 +1,11 @@
-# Plex is open to the internet (jd-router-01 forwards 32400/tcp here, see
-# applications/plex-jd.yaml). If the server is taken over, this policy keeps it
-# away from everything else: no LAN, no cluster pod, node or API server. It
-# may only serve clients, ask the cluster DNS, reach the internet on the web
-# ports and 32400, and talk to the LINDS Plex server.
+# Plex is open to the internet (applications/plex-jd.yaml). If the server is
+# taken over, this policy keeps it away from the LAN, the pods, the nodes and
+# the API server. The server can only serve clients, ask the cluster DNS, get
+# to the internet on the web ports and 32400, and talk to the LINDS Plex
+# server.
 #
-# Seen with Hubble and the Cilium connection table, 2026-10-24: clients in
-# on 32400; out to plex.tv and metadata on 443, other Plex servers on 32400,
-# and one long-lived connection to linds-plex-01 (10.3.1.20:32400). Dropped
-# on purpose: SSDP (239.255.255.250:1900) and NAT-PMP to the node (5351);
-# Plex uses the manual port mapping, so neither is needed.
-#
-# The media is on SMB volumes. The kubelet mounts them, not the pod, so they
-# need no rule here.
+# NOTE: SSDP and NAT-PMP are dropped on purpose: Plex uses the manual port
+# mapping. The kubelet mounts the SMB volumes, so they need no rule.
 #
 # To see what it drops: hubble observe --namespace plex-jd --verdict DROPPED
 apiVersion: cilium.io/v2

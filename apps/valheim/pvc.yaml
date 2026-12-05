@@ -1,21 +1,11 @@
-# The world volume, mounted at /config (world and admin/banned/permitted
-# lists).
+# The world volume, mounted at /config: the world and the admin, banned and
+# permitted lists.
 #
-# The name is a leftover: it was created to be adopted by the old chart's
-# volumeClaimTemplate, which derived it as saves-directory-<statefulset>-
-# <ordinal>. Kept anyway, because renaming it would mean copying the world to
-# a fresh claim for nothing - apps/valheim/statefulset.yaml just references it by
-# name.
+# The name comes from the old chart. Keep it: a new name needs a copy of the
+# world to a new claim.
 #
-# The layout the chart left behind is exactly what this image expects, so the
-# save is reused in place with nothing moved: worlds_local/Midgard/ (already
-# the Valheim 1.0 directory format, so no one-way conversion happens on first
-# start) plus adminlist.txt, bannedlist.txt and permittedlist.txt at the root.
-#
-# zfs-iscsi rather than NFS: a single-writer world save belongs on block
-# storage like the other stateful JD apps, and a zvol of its own gets its own
-# policy - sanoid dailies (14 kept, a rollback for griefing or a bad patch)
-# and TRIM via the StorageClass's discard mount option.
+# zfs-iscsi, not NFS: one writer, a zvol of its own with daily snapshots
+# (14 kept) and TRIM.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

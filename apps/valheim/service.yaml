@@ -1,23 +1,13 @@
-# Replaces the chart's pair of Services (headless `valheim` + LoadBalancer
-# `valheim-0`) with one LoadBalancer.
+# One LoadBalancer for the server. It is the only way in: the annotations
+# public.linds.com.au/ publish it (docs/publish-a-service.md), and
+# jd-router-01 forwards UDP 2456-2457 from the WAN to it.
 #
-# Since crossplay was turned off (2026-09-13, see apps/valheim/statefulset.yaml)
-# this Service is the only way in, where before it was a spare: PlayFab relayed
-# every session and nothing arrived here. The public.linds.com.au/ annotations
-# below publish it (docs/publish-a-service.md): jd-router-01 forwards UDP
-# 2456-2457 from the WAN to the pinned address, and external-dns-public points
-# valheim.linds.com.au at jd.linds.com.au, the A-only name that follows the
-# WAN address. Players use that name.
+# NOTE: The server is retired (replicas 0 in statefulset.yaml), so the four
+# public.linds.com.au/ annotations are not here. Put them back with the
+# server.
 #
-# The 2458 port is gone with crossplay - it only ever carried the PlayFab
-# backend. Re-add it here, in the ports annotation and in the StatefulSet if
-# CROSSPLAY goes back to true.
-#
-# UNPUBLISHED while the server is retired (2026-11-15, replicas 0 in
-# statefulset.yaml): the four public.linds.com.au/ annotations are removed,
-# so jd-router-01 drops the WAN forward of UDP 2456-2457 and
-# external-dns-public deletes the Cloudflare record. Reverting the retirement
-# commit puts them back.
+# NOTE: If CROSSPLAY goes back to true, add port 2458 here, in the ports
+# annotation and in the StatefulSet.
 apiVersion: v1
 kind: Service
 metadata:

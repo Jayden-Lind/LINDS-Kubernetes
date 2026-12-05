@@ -1,26 +1,12 @@
-# The Minecraft server (Java Edition): Paper on itzg/minecraft-server.
+# The Minecraft server (Java Edition): Paper, with the image
+# itzg/minecraft-server.
 #
-# Chosen 2026-11-16, with Minecraft 26.3 the current release:
-#
-# - Paper, not vanilla, Fabric or Folia. Paper 26.3 builds are on the stable
-#   channel since build 175 (2026-10-11). Its chunk system (Moonrise) loads
-#   and generates chunks on worker threads, which is where a many-core,
-#   low-clock EPYC gains the most. Folia (regionised ticking) is alpha on
-#   26.3, breaks most plugins, and only pays off with many players spread out.
-# - The image fetches the newest STABLE Paper build of VERSION at every start,
-#   so Paper fixes arrive with a restart. VERSION itself is pinned: a new
-#   Minecraft version upgrades the world one way, so it is a deliberate edit
-#   here, once Paper has stable builds for it.
-# - The image tag is the image's scripts plus Java 25 (HotSpot), which 26.3
-#   requires. Renovate bumps it (renovate.json5).
-#
-# The platform side was tuned before this existed: each JD worker VM is
-# pinned to one CCD of the EPYC 7B13 (LINDS-Terraform `local.jd_ccd`), so the
-# server shares that CCD's 32 MB L3 only with the other pods on its node; the
-# VMs use CPU type `host`, so the JIT gets AVX2; KSM is off on jd-proxmox-02,
-# so guest memory sits on 2 MiB host pages. One core reaches only ~2.63 GHz
-# (max boost 3.54) because the host firmware runs Operating Mode "Maximum
-# Efficiency" with EfficiencyModeEn: kept that way on purpose (2026-11-16).
+# - The image gets the newest stable Paper build of VERSION at each start.
+# - CAUTION: VERSION is fixed on purpose. A new Minecraft version upgrades the
+#   world and there is no way back. Change it when Paper has stable builds
+#   for it.
+# - The image tag is the scripts of the image and Java 25. Renovate changes it
+#   (renovate.json5).
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -93,22 +79,10 @@ spec:
             # ~2 GiB for everything that is not heap.
             - name: MEMORY
               value: 6G
-            # Paper's own flag set for 26.3 (the "flags.recommended" list at
-            # fill.papermc.io/v3/projects/paper/versions/26.3): G1 with
-            # Aikar-style tuning, plus compact object headers (JEP 519, a
-            # product feature in Java 25: smaller objects, so more of the heap
-            # and the L3 holds live data) and AlwaysPreTouch.
-            #
-            # Added: -XX:+UseTransparentHugePages. Talos boots with
-            # transparent_hugepage=madvise (LINDS-Terraform
-            # talos-schematic.tf), so the JVM has to ask for huge pages, and
-            # with AlwaysPreTouch the whole heap is on 2 MiB pages from the
-            # first second - on top of 2 MiB pages on the host.
-            #
-            # G1 rather than ZGC: no Minecraft benchmark favours ZGC at a 6 GiB
-            # heap, Paper only documents G1, and the image's docs suggest ZGC
-            # for 32 GB+ heaps. USE_AIKAR_FLAGS is off so these are the only
-            # GC flags.
+            # The JVM flags that Paper recommends for 26.3 (G1), and
+            # -XX:+UseTransparentHugePages: Talos has transparent_hugepage=madvise, so
+            # the JVM must ask for huge pages. USE_AIKAR_FLAGS is off, so these are the
+            # only GC flags.
             - name: USE_AIKAR_FLAGS
               value: "false"
             - name: JVM_XX_OPTS
@@ -159,16 +133,12 @@ spec:
               value: "false"
             - name: ONLINE_MODE
               value: "TRUE"
-            # Public server, so the whitelist is on and enforced - but the
-            # players are kept out of git on purpose. whitelist.json and
-            # ops.json live on the volume only (and in its snapshots), and are
-            # managed on the server:
+            # The whitelist is on. WARNING: Do not put player names or UUIDs in this
+            # repository. whitelist.json and ops.json are on the volume only. Change them
+            # on the server:
             #   kubectl exec -n minecraft minecraft-0 -- rcon-cli whitelist add <name>
             #   kubectl exec -n minecraft minecraft-0 -- rcon-cli whitelist remove <name>
             #   kubectl exec -n minecraft minecraft-0 -- rcon-cli op <name>
-            # With no WHITELIST or OPS variable here the image never touches
-            # either file; ENABLE_WHITELIST only sets white-list=true in
-            # server.properties. Do not add player names or UUIDs to this repo.
             - name: ENABLE_WHITELIST
               value: "TRUE"
             # Kick anyone who drops off the whitelist at once.

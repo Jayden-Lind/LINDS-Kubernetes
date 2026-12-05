@@ -1,26 +1,9 @@
-# The Valheim server, on community-valheim-tools/valheim-server (the image
-# formerly published as lloesche/valheim-server).
+# The Valheim server, with the image community-valheim-tools/valheim-server.
 #
-# Why this image, and why hand-written manifests instead of a chart:
-#
-# max-pfeiffer's chart - what this replaces - bakes one Valheim build into the
-# image, so the server could only ever be as current as a 3-star repo's last
-# rebuild. On 2026-09-12 it was still serving l-1.0.7 from a 2026-09-11 07:03Z
-# build while Iron Gate had shipped 1.0 -> 1.0.12 (Steam build 25253791,
-# 2026-09-11 13:08Z) in the 48 hours after the 1.0 launch. No amount of
-# argocd-image-updater tuning fixes a publisher who has not published.
-#
-# This image runs SteamCMD itself, so the game tracks Steam directly with
-# nobody in between: UPDATE_CRON checks every 15 minutes, UPDATE_IF_IDLE only
-# lets it act when the server is empty, and it restarts itself afterwards. A
-# patch therefore lands within ~15 minutes and never kicks anyone mid-session,
-# which no Argo CD sync could manage - Argo has no idea who is playing.
-#
-# The two charts that wrap this image are both dead ends: Addyvan/valheim-k8s
-# (the one this image's README points at) has not been touched since 2024-09
-# and predates the 1.0 save format, and k8s-charts/valheim-server pins
-# mbround18/valheim 3.1.0 against an upstream on 3.8.0. Hence plain manifests
-# here rather than a third thin dependency - this is a ~100 line StatefulSet.
+# The image runs SteamCMD itself: UPDATE_CRON looks for a new game version each
+# 15 minutes, and UPDATE_IF_IDLE lets it update only when no player is on the
+# server. So there are plain manifests here, not a chart that has one game
+# version in its image.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -64,17 +47,10 @@ spec:
       # Nothing in here talks to the API server.
       automountServiceAccountToken: false
       initContainers:
-        # The Secret is frozen in the old chart's shape - key `valheim-0`
-        # holding `password="..."` - because its ExternalSecret is
-        # CreatedOnce and re-rendering it would mint a new password and lock
-        # every player out (see apps/valheim/password.yaml). SERVER_PASS_FILE wants
-        # a file that is the password and nothing else, so unwrap it here into
-        # a tmpfs the server container reads.
-        #
-        # Same image as the server purely so this pulls nothing extra.
-        # Delete this container, and mount the Secret straight at /run/secrets
-        # with a `server_pass` key, if the password is ever deliberately
-        # rotated into the clean shape.
+        # The Secret has the key `valheim-0` with `password="..."`, from the old
+        # chart. Its ExternalSecret is CreatedOnce: a new render would make a new
+        # password (apps/valheim/password.yaml). SERVER_PASS_FILE wants a file with
+        # the password only, so this container writes that file to a tmpfs.
         - name: unwrap-password
           image: ghcr.io/community-valheim-tools/valheim-server:1.4.1@sha256:f34d67ba8023e343b10ffda0144759a8c8d986f276510460315a01051bed8a6d
           imagePullPolicy: IfNotPresent
@@ -96,27 +72,14 @@ spec:
             allowPrivilegeEscalation: false
             seccompProfile:
               type: RuntimeDefault
-        # The server's mods. One so far: FiresGhettoNetworking, a networking
-        # and server-authority mod (MIT, fire-VA/FiresGhettoNetworking).
+        # The mods of the server. BEPINEX=true copies
+        # /config/bepinex/{plugins,patchers}/ into the server directory, and this
+        # container puts the plugin there.
         #
-        # BEPINEX=true below installs BepInEx itself and, on every merge,
-        # rsyncs /config/bepinex/{plugins,patchers}/ into the BepInEx server
-        # directory - so a plugin is "installed" by existing in that directory
-        # on the config volume. This container is what puts it there.
-        #
-        # Downloaded here rather than committed to this repo or baked into an
-        # image, because neither alternative is better than a pinned URL: the
-        # DLL is a 400 KB binary that the author re-releases most weeks, so
-        # git would carry a new blob forever each time, and a wrapper image
-        # would be a whole build pipeline for one file. The container already
-        # fetches Valheim from Steam and BepInEx from Thunderstore on every
-        # start, both completely unpinned - a fetch pinned to a release tag is
-        # the most controlled thing here, not the least.
-        #
-        # Renovate bumps the tag (renovate.json5, github-releases datasource).
-        # There is no checksum pin on purpose: Renovate cannot update one, so
-        # pinning a digest here would mean every mod PR merged a config that
-        # fails this container and takes the server down with it.
+        # The plugin comes from a URL with a release tag. Renovate changes the tag
+        # (renovate.json5).
+        # NOTE: There is no checksum on purpose: Renovate cannot change one, so each
+        # update would stop this container.
         - name: install-mods
           # Same image as the server, purely so this pulls nothing extra.
           image: ghcr.io/community-valheim-tools/valheim-server:1.4.1@sha256:f34d67ba8023e343b10ffda0144759a8c8d986f276510460315a01051bed8a6d
@@ -185,39 +148,18 @@ spec:
             # UPDATE_IF_IDLE/RESTART_IF_IDLE decide.
             - name: SERVER_PUBLIC
               value: "true"
-            # Steam matchmaking rather than PlayFab, since 2026-09-13. Every
-            # player here is on Steam, so crossplay bought nothing and cost
-            # two things:
-            #
-            #   - The direct path. A crossplay server does not listen on
-            #     SERVER_PORT at all - the image says so itself, in
-            #     server_is_listening: "crossplay-enabled servers don't listen
-            #     on $SERVER_PORT". It takes 2457 plus a third UDP port, 2458,
-            #     for the PlayFab backend, and sessions ride the PlayFab relay
-            #     instead of the LB two hops away.
-            #   - An honest player count. Under crossplay an A2S query always
-            #     answers 0 players, so the image's server_is_idle() falls
-            #     back to counting inbound UDP datagrams and calls >30 in a 3s
-            #     window busy - mDNS and stray internet scans included. Every
-            #     UPDATE_IF_IDLE and RESTART_IF_IDLE decision hung off that
-            #     heuristic. Non-crossplay with SERVER_PUBLIC
-            #     true queries the real player count on the query port.
-            #
-            # In exchange the LB is now the only way in, so UDP 2456-2457 have
-            # to reach 172.16.1.10 from the WAN. They already do: DNAT rule 22
-            # in LINDS-Ansible inventory/group_vars/jd_vyos.yml.
+            # Steam matchmaking, not PlayFab: all players are on Steam.
+            # - With crossplay, the server does not listen on SERVER_PORT, and sessions
+            #   go through the PlayFab relay.
+            # - With crossplay, a query gives 0 players, so UPDATE_IF_IDLE and
+            #   RESTART_IF_IDLE cannot know if the server is empty.
+            # The LoadBalancer is the only way in: UDP 2456-2457 must reach it from the
+            # WAN (service.yaml).
             - name: CROSSPLAY
               value: "false"
-            # BepInEx, so the server can load mods - see the install-mods
-            # initContainer above for the one installed. The image fetches
-            # BepInExPack_Valheim from Thunderstore and merges it with the
-            # vanilla server into /opt/valheim/bepinex, which it then runs
-            # instead of /opt/valheim/server; the vanilla copy stays on disk
-            # either way, so this roughly doubles what the server-files volume
-            # holds (~2 GB -> ~4.3 GB, plus a second copy kept for the length
-            # of an update merge).
-            #
-            # Mutually exclusive with VALHEIM_PLUS, which is not set here.
+            # BepInEx, so that the server can load mods (the initContainer install-mods).
+            # The server files are about two times as large with it.
+            # NOTE: Do not set VALHEIM_PLUS at the same time.
             - name: BEPINEX
               value: "true"
             # Deliberately a fresh top-level path, not the /run/secrets the
@@ -267,17 +209,10 @@ spec:
             - name: query
               containerPort: 2457
               protocol: UDP
-            # No 2458: that was only the PlayFab backend, and nothing binds it
-            # with CROSSPLAY=false. Some BepInEx mods do want gameport+2 for
-            # their own RPC, and would need it back here and in
-            # apps/valheim/service.yaml - FiresGhettoNetworking does not. It patches
-            # Valheim's own ZDO/RPC layer, so all of its traffic rides the
-            # sockets already bound on 2456-2457.
-          # No probes, deliberately. supervisord inside the container already
-          # restarts the server process if it dies, and the chart's probes are
-          # what used to kill this pod every 17 minutes. A kubelet probe here
-          # could only add failure modes - notably during the multi-minute
-          # SteamCMD download on a cold volume.
+            # No port 2458: it was for PlayFab only. A mod that needs the game port + 2
+            # needs it here and in apps/valheim/service.yaml.
+          # No probes, on purpose. supervisord in the container starts the server
+          # again if it stops, and a probe can fail during the long SteamCMD download.
           resources:
             requests:
               cpu: 4
@@ -285,16 +220,9 @@ spec:
             limits:
               memory: 12Gi
           securityContext:
-            # No allowPrivilegeEscalation: false here, unlike the
-            # initContainer. It sets no_new_privs, which disables setuid - and
-            # with PUID 10001 the bootstrap installs UPDATE_CRON and
-            # RESTART_CRON as an unprivileged user through busybox crontab,
-            # which is setuid for exactly that. Under no_new_privs it fails
-            # with "crontab: must be suid to work properly", crond comes up
-            # with an empty crontab, and the server silently never checks for
-            # a Valheim update again - which is the whole reason for this
-            # image. Verified 2026-09-12: /var/spool/cron/crontabs empty with
-            # the flag, populated without it.
+            # CAUTION: Do not set allowPrivilegeEscalation: false here. The image
+            # installs its cron jobs with a setuid crontab. Without setuid, the crontab
+            # is empty and the server never looks for a game update.
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
