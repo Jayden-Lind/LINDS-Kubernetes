@@ -1,0 +1,196 @@
+# The Minecraft server (Java Edition): Paper, with the image
+# itzg/minecraft-server.
+#
+# - The image gets the newest stable Paper build of VERSION at each start.
+# - CAUTION: VERSION is fixed on purpose. A new Minecraft version upgrades the
+#   world and there is no way back. Change it when Paper has stable builds
+#   for it.
+# - The image tag is the scripts of the image and Java 25. Renovate changes it
+#   (renovate.json5).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minecraft
+spec:
+  replicas: 1
+  serviceName: minecraft
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft
+      app.kubernetes.io/instance: minecraft
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: minecraft
+        app.kubernetes.io/instance: minecraft
+    spec:
+      # JD only - the world is JD-side iSCSI - and never the control-plane
+      # node: etcd lives there. In practice this is talos-worker-01, the only
+      # JD worker with 8Gi of requests free (Valheim's old slot).
+      nodeSelector:
+        datacenter: jd
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      # The image stops the server through RCON on SIGTERM, which saves every
+      # world first. Generous, so a drain never costs progress.
+      terminationGracePeriodSeconds: 120
+      # Nothing in here talks to the API server.
+      automountServiceAccountToken: false
+      # No MINECRAFT_PORT=tcp://... style variables from the Service next to
+      # the image's own environment-driven configuration.
+      enableServiceLinks: false
+      securityContext:
+        # The uid the image itself switches to; set here, it starts as that
+        # user directly and needs no root at all.
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: minecraft
+          image: itzg/minecraft-server:2026.11.1-java25@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: EULA
+              value: "TRUE"
+            - name: TYPE
+              value: PAPER
+            - name: VERSION
+              value: "26.3"
+            # The save to load. Two are on the volume (apps/minecraft/pvc.yaml):
+            #   world  the 2025 server - in use
+            #   LINDS  the 2023 server, staged and never loaded yet
+            # Switching is this one line. Each save keeps its own player
+            # inventories and positions; the whitelist and ops are shared.
+            # The first start on LINDS upgrades it from 1.20.1, one way.
+            - name: LEVEL
+              value: world
+            - name: TZ
+              value: Australia/Melbourne
+            # Heap. Plenty for a group of friends; the pod limit below adds
+            # ~2 GiB for everything that is not heap.
+            - name: MEMORY
+              value: 6G
+            # The JVM flags that Paper recommends for 26.3 (G1), and
+            # -XX:+UseTransparentHugePages: Talos has transparent_hugepage=madvise, so
+            # the JVM must ask for huge pages. USE_AIKAR_FLAGS is off, so these are the
+            # only GC flags.
+            - name: USE_AIKAR_FLAGS
+              value: "false"
+            - name: JVM_XX_OPTS
+              value: >-
+                -XX:+UseCompactObjectHeaders
+                -XX:+AlwaysPreTouch
+                -XX:+DisableExplicitGC
+                -XX:+PerfDisableSharedMem
+                -XX:+UnlockExperimentalVMOptions
+                -XX:+UseG1GC
+                -XX:G1HeapRegionSize=8M
+                -XX:G1MaxNewSizePercent=40
+                -XX:G1MixedGCCountTarget=4
+                -XX:G1MixedGCLiveThresholdPercent=90
+                -XX:G1NewSizePercent=30
+                -XX:G1RSetUpdatingPauseTimePercent=5
+                -XX:G1ReservePercent=20
+                -XX:InitiatingHeapOccupancyPercent=15
+                -XX:MaxTenuringThreshold=1
+                -XX:SurvivorRatio=32
+                -XX:+UseTransparentHugePages
+            # server.properties. The gameplay values are the 2025 server's,
+            # so the world plays as it did; the MOTD is the 2023 server's,
+            # the only one ever set by hand. view/simulation distance are the
+            # main CPU levers if the server ever gets busy.
+            - name: MOTD
+              value: UwU Crew
+            - name: DIFFICULTY
+              value: hard
+            - name: MODE
+              value: survival
+            - name: PVP
+              value: "true"
+            - name: MAX_PLAYERS
+              value: "20"
+            - name: VIEW_DISTANCE
+              value: "10"
+            - name: SIMULATION_DISTANCE
+              value: "10"
+            - name: SPAWN_PROTECTION
+              value: "16"
+            # lz4: cheaper chunk saves than the default deflate, at some disk.
+            - name: REGION_FILE_COMPRESSION
+              value: lz4
+            # The zvol is sync=disabled anyway (democratic-csi); a sync per
+            # chunk write would buy nothing.
+            - name: SYNC_CHUNK_WRITES
+              value: "false"
+            - name: ONLINE_MODE
+              value: "TRUE"
+            # The whitelist is on. WARNING: Do not put player names or UUIDs in this
+            # repository. whitelist.json and ops.json are on the volume only. Change them
+            # on the server:
+            #   kubectl exec -n minecraft minecraft-0 -- rcon-cli whitelist add <name>
+            #   kubectl exec -n minecraft minecraft-0 -- rcon-cli whitelist remove <name>
+            #   kubectl exec -n minecraft minecraft-0 -- rcon-cli op <name>
+            - name: ENABLE_WHITELIST
+              value: "TRUE"
+            # Kick anyone who drops off the whitelist at once.
+            - name: ENFORCE_WHITELIST
+              value: "TRUE"
+            # Chunky pre-generates terrain ahead of play, the cure for
+            # chunk-generation lag on a low-clock CPU:
+            #   rcon-cli chunky radius 3000
+            #   rcon-cli chunky start
+            # The list is declarative: a plugin dropped from it is removed
+            # from plugins/ at the next start. spark (tick profiler) is built
+            # into Paper.
+            - name: MODRINTH_PROJECTS
+              value: chunky
+          ports:
+            - name: minecraft
+              containerPort: 25565
+              protocol: TCP
+          # Ready = the server answers a status ping (the image's own health
+          # check). With externalTrafficPolicy Local that also gates the BGP
+          # advertisement, so the router forwards nothing until then. No
+          # liveness probe: the first start on an old world upgrades it for
+          # minutes, and a probe would kill it halfway.
+          readinessProbe:
+            exec:
+              command: [mc-health]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            # No CPU limit, as for Valheim: a CFS quota throttles the GC and
+            # chunk worker threads in bursts, which shows up as tick spikes.
+            # The request gives the pod the node's largest share under
+            # contention.
+            requests:
+              cpu: "4"
+              memory: 8Gi
+            # 6 GiB heap + ~2 GiB for metaspace, code cache, GC structures,
+            # thread stacks and network buffers. AlwaysPreTouch commits the
+            # whole heap at start, so the pod sits near this from the first
+            # minute: expected, not a leak.
+            limits:
+              memory: 8Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minecraft-data

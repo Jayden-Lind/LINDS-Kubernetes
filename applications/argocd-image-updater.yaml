@@ -60,7 +60,7 @@ spec:
               memory: 256Mi
     - repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
       targetRevision: HEAD
-      path: "image-updates"
+      path: "platform/image-updates"
   syncPolicy:
     automated:
       prune: true

@@ -1,0 +1,40 @@
+# One LoadBalancer for the server. It is the only way in: the annotations
+# public.linds.com.au/ publish it (docs/publish-a-service.md), and
+# jd-router-01 forwards UDP 2456-2457 from the WAN to it.
+#
+# NOTE: The server is retired (replicas 0 in statefulset.yaml), so the four
+# public.linds.com.au/ annotations are not here. Put them back with the
+# server.
+#
+# NOTE: If CROSSPLAY goes back to true, add port 2458 here, in the ports
+# annotation and in the StatefulSet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: valheim
+  annotations:
+    # Pinned, so the address in the logs and in Hubble stays the same.
+    lbipam.cilium.io/ips: "172.16.1.10"
+    # Internal DNS: external-dns writes this into the linds.com.au zone on
+    # 10.0.50.200 and points it at the address above, so players at home
+    # reach the server without leaving the LAN.
+    external-dns.kubernetes.io/hostname: valheim.linds.com.au
+spec:
+  type: LoadBalancer
+  # Keep the players' real source IPs in the server log - which only started
+  # mattering when crossplay went away and players began arriving here. It also
+  # means Cilium only advertises this VIP from the node actually running the
+  # pod, so the router's DNAT lands on a node with a local backend.
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: valheim
+    app.kubernetes.io/instance: valheim
+  ports:
+    - name: server
+      port: 2456
+      targetPort: server
+      protocol: UDP
+    - name: query
+      port: 2457
+      targetPort: query
+      protocol: UDP

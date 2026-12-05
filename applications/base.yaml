@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
     targetRevision: HEAD
-    path: "base"
+    path: "platform/base"
   destination:
     server: "https://kubernetes.default.svc"
     namespace: argocd

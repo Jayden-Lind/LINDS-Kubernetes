@@ -9,7 +9,7 @@ resources:
   - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
 
 patches:
-  # TLS terminates at the nginx ingress (base/nginx/argocd.yml), so the
+  # TLS terminates at the nginx ingress (platform/base/argocd/ingress.yaml), so the
   # server runs plaintext HTTP behind it.
   #
   # Log levels: at info the repo server logs two lines for every gRPC call
@@ -30,24 +30,16 @@ patches:
         server.insecure: "true"
         reposerver.log.level: warn
         notificationscontroller.log.level: warn
-  # Poll GitHub every 5 minutes (jitter 1m): a merged Renovate PR deploys
-  # within minutes instead of up to an hour. Argo CD cannot receive GitHub
-  # webhooks here because the UI only exists on the LAN ingress class.
-  # ignoreAggregatedRoles stops aggregated ClusterRoles (Kyverno's) showing as
-  # permanent drift when kube-controller-manager fills in their rules.
-  # Also carries the Keycloak OIDC config: `url` is required or the OIDC
-  # redirect is built against the pod address instead of the ingress host.
-  #
-  # rootCA is linds-CA. Argo CD's token exchange is a server-to-server call
-  # from the argocd-server pod, which trusts only the public CA bundle - the
-  # browser leg would succeed and login would then fail with
-  # "certificate signed by unknown authority". This is a CA *public*
-  # certificate, presented in every TLS handshake to keycloak.linds.com.au,
-  # so it is not secret; only the private key in Vault is.
-  #
-  # kustomize.buildOptions --enable-helm lets a kustomization render a Helm
-  # chart (helmCharts:) and patch its output. democratic-csi/ needs it: the
-  # chart gives two containers no mount propagation for hostPath mounts.
+  # - Argo CD looks at GitHub each 5 minutes. It cannot get webhooks: its UI is
+  #   only on the LAN.
+  # - ignoreAggregatedRoles: aggregated ClusterRoles (Kyverno) do not show as a
+  #   permanent difference.
+  # - The Keycloak OIDC config: `url` is necessary, or the redirect uses the
+  #   address of the pod.
+  # - rootCA is the public certificate of linds-CA. The argocd-server pod needs
+  #   it for the token exchange with Keycloak. It is not a secret.
+  # - kustomize.buildOptions --enable-helm: a kustomization can render a Helm
+  #   chart. platform/democratic-csi/ needs it.
   - patch: |-
       apiVersion: v1
       kind: ConfigMap

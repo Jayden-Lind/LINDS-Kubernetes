@@ -6,7 +6,7 @@ metadata:
   # No compare-options here any more: ServerSideDiff was only needed because
   # the old chart's StatefulSet carried volumeClaimTemplates that the API
   # server filled in with apiVersion/kind/volumeMode/status, which the classic
-  # diff reported as permanent drift. valheim/ has no volumeClaimTemplates.
+  # diff reported as permanent drift. apps/valheim/ has no volumeClaimTemplates.
 spec:
   project: default
   destination:
@@ -15,7 +15,7 @@ spec:
   # Single source since 2026-09-12: the max-pfeiffer Helm chart is gone, and
   # with it the whole reason this app needed a chart repo alongside git. The
   # chart baked one Valheim build into its image, so the server was only ever
-  # as current as that image's publisher - see valheim/statefulset.yaml. The
+  # as current as that image's publisher - see apps/valheim/statefulset.yaml. The
   # replacement image updates the game itself from Steam, so there is nothing
   # left for a chart to parameterise.
   #
@@ -25,7 +25,7 @@ spec:
   source:
     repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
     targetRevision: HEAD
-    path: valheim
+    path: apps/valheim
   syncPolicy:
     automated:
       prune: true

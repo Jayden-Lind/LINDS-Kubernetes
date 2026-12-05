@@ -2,7 +2,7 @@
 
 How to prove the nightly backups of the CNPG cluster are actually restorable,
 **without touching the live cluster**. Applies to `linds-postgres` in
-`postgresql-linds` (`postgresql/postgres-cluster.yaml`), whose backups go to
+`postgresql-linds` (`platform/postgresql/postgres-cluster.yaml`), whose backups go to
 `jd-s3-01` (versitygw; MinIO until 2026-10-17) through the Barman Cloud plugin.
 
 The backups have existed since the cluster did and have **never been
@@ -23,7 +23,7 @@ nightly backup has also failed outright (2026-09-06).
 | Nightly base backup | `ScheduledBackup/linds-postgres-nightly`, `0 0 0 * * *` → **00:00 UTC daily** (six fields: the leading `0` is seconds) |
 | WAL archiving | continuous, `isWALArchiver: "true"` on the Cluster's plugin config |
 | Retention | **`7d`** |
-| S3 credentials | `Secret/cnpg-s3-creds` in `postgresql-linds` (from Vault via `external-secrets/secrets.yaml`) |
+| S3 credentials | `Secret/cnpg-s3-creds` in `postgresql-linds` (from Vault via `platform/external-secrets/secrets.yaml`) |
 | Crawler databases | `catcrawl` (Woolworths), `catcrawl-coles`, `catcrawl-aldi` — all owned by the `catcrawl` role |
 
 ### The 7-day retention is the headline constraint
@@ -89,7 +89,7 @@ kubectl get --raw "/api/v1/namespaces/postgresql-linds/pods/linds-postgres-1:918
 
 `seconds_since_last_archival` should be seconds-to-minutes, not hours. The
 `PostgreSQLWALArchivingFailing` / `PostgreSQLWALArchivingStale` alerts in
-`base/monitoring/alerts.yaml` cover the ongoing case; this is the point check.
+`platform/base/monitoring/alerts.yaml` cover the ongoing case; this is the point check.
 
 Finally, look in the bucket, which is the only real source of truth — the
 `Backup` objects are Kubernetes objects and can be gone while the data is fine,
@@ -112,11 +112,11 @@ du -sh /mnt/NAS/s3/buckets/postgresql-backup/linds-postgres-restored-4/base/*
 ls /mnt/NAS/s3/buckets/postgresql-backup/linds-postgres-restored-4/wals/*/ | tail
 ```
 
-Expect one `base/` entry per retained nightly backup, each a non-trivial size,
+Expect one `platform/base/` entry per retained nightly backup, each a non-trivial size,
 and `wals/` continuing past the newest backup's `endWal`. Ignore the stale
 prefixes from the old serverName bumps (`linds-postgres`,
 `linds-postgres-new`, `linds-postgres-restored-3`) — see the housekeeping
-section of `postgresql/README.md`.
+section of `platform/postgresql/README.md`.
 
 ## Step 2 — restore into a scratch cluster
 
@@ -145,7 +145,7 @@ kubectl -n postgresql-linds get secret cnpg-s3-creds -o json \
 ```
 
 Then apply the scratch cluster. This manifest deliberately lives **here, in a
-doc**, and not in `postgresql/` — anything under that path is owned by the
+doc**, and not in `platform/postgresql/` — anything under that path is owned by the
 `cloudnativepg-operator` Argo CD Application, which has `automated.selfHeal`
 and `prune: true`:
 
@@ -353,14 +353,14 @@ kubectl get --raw "/api/v1/namespaces/postgresql-linds/pods/linds-postgres-1:918
 Every one of these is a plausible next step that ruins the live cluster. They
 are listed in rough order of how easy they are to do by accident.
 
-1. **Do not restore by editing `postgresql/postgres-cluster.yaml`.** It is
+1. **Do not restore by editing `platform/postgresql/postgres-cluster.yaml`.** It is
    tempting: the file already contains a working `bootstrap.recovery` block, so
    adding a `recoveryTarget` there looks like the natural way to restore. But
    that path is synced to the **live** cluster by Argo CD with `selfHeal: true`
    and `prune: true`. `bootstrap` is only read at creation, so the edit appears
    to do nothing — right up until the cluster is recreated for any reason, at
    which point the live database silently comes up at an old point in time.
-   The rebuild procedure in `postgresql/README.md` is a **disaster-recovery**
+   The rebuild procedure in `platform/postgresql/README.md` is a **disaster-recovery**
    procedure, not a drill: it deletes the live cluster. Never run it to test a
    backup.
 2. **Never give the scratch cluster a `spec.plugins` entry**, and never set

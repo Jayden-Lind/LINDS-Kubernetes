@@ -19,14 +19,14 @@ spec:
           - ingress
           - service
 
-        provider: 
-         name: rfc2136
+        provider:
+          name: rfc2136
 
         domainFilters:
           - linds.com.au
 
         extraArgs:
-          # Ignore Kyverno-generated mTLS mirror Ingresses (kyverno/) so the
+          # Ignore Kyverno-generated mTLS mirror Ingresses (platform/kyverno/) so the
           # primary DNS records never get pointed at the mTLS VIP. Sources
           # without the label still match (!key = label absent).
           - --label-filter=!linds.com.au/mtls-mirror-of

@@ -16,7 +16,7 @@ spec:
         releaseName: kyverno
         valuesObject:
           # Only the admission + background controllers are needed for the
-          # mTLS ingress-mirroring generate policy (kyverno/). The reports
+          # mTLS ingress-mirroring generate policy (platform/kyverno/). The reports
           # and cleanup controllers are dead weight without audit/cleanup
           # policies, so keep them off.
           reportsController:
@@ -42,7 +42,7 @@ spec:
     # pushed to master before they take effect.
     - repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
       targetRevision: HEAD
-      path: kyverno/
+      path: platform/kyverno/
   ignoreDifferences:
     # Kyverno's aggregated ClusterRoles get their .rules filled in by
     # kube-controller-manager; that drift is ignored cluster-wide via

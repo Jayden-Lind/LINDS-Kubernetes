@@ -1,0 +1,157 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: catcrawl-col-scheduler
+  namespace: default
+spec:
+  # Wednesdays at 05:00 UTC: 16:00 in Sydney in summer, 15:00 in winter.
+  #
+  # NOTE: Do not start earlier. Early on a Wednesday afternoon the site still
+  # changes the order of its listings, and the crawl gets fewer products. A
+  # crawl takes about five and a half hours. catcrawl-vacuum-cron.yaml runs
+  # after it.
+  schedule: "0 5 * * 3"
+  concurrencyPolicy: Forbid        # never overlap two crawls
+  # A slot that was missed by more than six hours does not run.
+  # Without a deadline, a change of the schedule can start an old slot at once.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # The limit for the whole Job: two attempts of 12 h, the pause of 20 minutes
+      # before a retry, and a margin. The limit for one attempt is on the Pod below.
+      #
+      # CAUTION: catcrawl-coles has two windows that agree with these numbers
+      # (attempt.Window, and previousCrawlSpan in pkg/store/discontinued.go). If
+      # you raise a deadline, change them and the schedule of
+      # catcrawl-vacuum-cron.yaml too.
+      activeDeadlineSeconds: 90000
+      backoffLimit: 1
+      # Delete the Job 48 h after it ends. kube_job_failed comes from the Job
+      # object, so a failed Job that stays keeps KubeJobFailed and
+      # ColesCrawlJobFailed firing. The pod logs are in Loki.
+      ttlSecondsAfterFinished: 172800
+      template:
+        spec:
+          # The limit for one attempt. Each retry is a new Pod, so each attempt gets
+          # the same time. The limit of the Job is for all attempts together.
+          #
+          # 12 h: the home store takes about five hours, and the regional stores about
+          # five and a half minutes each.
+          activeDeadlineSeconds: 43200
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          securityContext:
+            fsGroup: 1001
+            fsGroupChangePolicy: OnRootMismatch
+          # The initContainer removes the lock files that Chromium of the last pod
+          # left. With them, Chromium does not start in a pod with a new host name.
+          # The PVC belongs to 1001:1001 on the NFS server.
+          initContainers:
+            - name: clear-chrome-locks
+              image: busybox:1.38
+              command:
+                - sh
+                - -c
+                - "rm -f /data/chrome-profile/Singleton* /data/chrome-profile/*/Singleton* 2>/dev/null; echo done"
+              volumeMounts:
+                - name: chrome-profile
+                  mountPath: /data/chrome-profile
+          containers:
+            - name: catcrawl-coles
+              image: ghcr.io/jayden-lind/cat-crawl-coles:latest
+              imagePullPolicy: Always
+              # No args: the crawler is configured entirely from the
+              # environment. It previously took -source and -chrome-profile
+              # flags, which the image no longer accepts.
+              env:
+                - name: DB_HOST
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_HOST } }
+                - name: DB_USER
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_USER } }
+                - name: DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PASSWORD } }
+                - name: DB_PORT
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PORT } }
+                # The home store. The crawl captures its whole catalogue.
+                # 7674 is the Coles Online Hub at Truganina. A store number is not a secret,
+                # so it is here and not in Vault. The key CAT_STORE_ID in Vault is not used.
+                - name: CAT_STORE_ID
+                  value: "7674"
+                # Sixteen regional stores, produce only: one store for each capital city and
+                # one regional town for each state and territory. Each is a full
+                # supermarket, not a small format.
+                #
+                # Produce only, because that fits in one attempt: about eleven pages for a
+                # store, about 910 pages for a run.
+                #
+                # CAUTION: COLES_REGION_STORES in catcrawl-viewer.yaml is the same list.
+                # Change the two together.
+                - name: CAT_EXTRA_STORES
+                  value: "710=Sydney CBD,4960=Broken Hill,7842=Melbourne CBD,594=Mildura,4461=Brisbane CBD,4536=Cairns,4487=Mount Isa,357=Perth CBD,324=Broome,4964=Adelaide CBD,456=Port Augusta,7505=Hobart,7562=Launceston,460=Darwin,418=Alice Springs,4787=Canberra"
+                - name: CAT_EXTRA_CATEGORIES
+                  value: "fruit-vegetables"
+                # Persisted across runs on the PVC below, so Imperva sees a
+                # returning visitor rather than a brand-new one every week.
+                - name: CHROME_PROFILE
+                  value: /data/chrome-profile
+                # The crawl exits, so Prometheus cannot scrape it; it pushes its
+                # outcome here instead. Unset would silently disable reporting,
+                # which the ColesCrawlMetricsMissing alert then catches.
+                - name: PUSHGATEWAY_URL
+                  value: http://pushgateway.monitoring.svc:9091
+                # Debug on purpose: the job runs one time a week, and a failure cannot be
+                # made again. Debug adds about 3,000 lines to Loki for a run.
+                - name: LOG_LEVEL
+                  value: debug
+              # CPU: Chromium uses the CPU in bursts. With a limit of 2 cores it was
+              # throttled in a third of the periods, and pages ran into their 60 s limit.
+              # Three cores leaves room on a worker with 4 cores.
+              #
+              # Memory: the crawler replaces its browser tab each ten pages. 3Gi is a
+              # margin on top of that.
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: "512Mi"
+                limits:
+                  cpu: "3"
+                  memory: "3Gi"
+              volumeMounts:
+                - name: chrome-profile
+                  mountPath: /data/chrome-profile
+                - name: chrome-cache
+                  mountPath: /tmp/chrome-cache
+                - name: dshm
+                  mountPath: /dev/shm
+          volumes:
+            - name: chrome-profile
+              persistentVolumeClaim:
+                claimName: catcrawl-coles-chrome-profile
+            # The HTTP cache of Chromium, not on the profile volume: Chromium never
+            # removes old entries. An emptyDir goes away with the pod, and
+            # CHROME_CACHE_MB limits it. The session cookies stay on chrome-profile.
+            - name: chrome-cache
+              emptyDir:
+                sizeLimit: 512Mi
+            # Chromium uses /dev/shm for shared memory between processes.
+            # The kubelet's default 64MB tmpfs runs out mid-page; backing
+            # /dev/shm with a memory-medium emptyDir avoids that.
+            - name: dshm
+              emptyDir:
+                medium: Memory
+                sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catcrawl-coles-chrome-profile
+  namespace: default
+spec:
+  accessModes: ["ReadWriteMany"]   # NFS supports RWX, useful if you ever want a parallel debug pod
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: nfs-csi

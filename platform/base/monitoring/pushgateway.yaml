@@ -1,0 +1,144 @@
+# The Prometheus Pushgateway, for jobs that end before Prometheus can scrape
+# them. Each catcrawl CronJob pushes its result here at the end of a run.
+#
+# It keeps the pushed values on a small volume, so they are there after the
+# pod moves. A value is as old as the run that pushed it: the alerts read
+# run_timestamp to know how old.
+#
+# NOTE: The NoRecentSuccess alerts also read the last success of the CronJob
+# from kube-state-metrics (alerts.yaml), so they do not need this pod.
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pushgateway
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pushgateway
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: nfs-csi
+  resources:
+    requests:
+      # One file of a few hundred series. The class does not enforce a size;
+      # this is the smallest honest figure.
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pushgateway
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pushgateway
+spec:
+  replicas: 1
+  # Not a rolling update. Two pods would both write the one persistence file,
+  # and for the seconds they overlapped a push would land on whichever the
+  # Service picked and be missing from the other's copy. A rollout is a few
+  # seconds without a Pushgateway instead, which a weekly push can afford.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pushgateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pushgateway
+    spec:
+      # Beside its volume: the NFS server is at the jd site, and from the other
+      # one the mount would depend on the tunnel between them staying up.
+      nodeSelector:
+        datacenter: jd
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        # The volume holds one file; there is nothing to walk on every start.
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: pushgateway
+          # Pinned rather than :latest so a new upstream release cannot change
+          # behaviour, or force an unscheduled image pull, without a commit here.
+          image: prom/pushgateway:v1.11.5
+          args:
+            - --web.listen-address=:9091
+            # Written within five minutes of a push and again on shutdown, and
+            # read back on start. If the file cannot be written the
+            # Pushgateway logs it and carries on from memory, which is how it
+            # ran before.
+            - --persistence.file=/data/pushgateway.metrics
+            - --persistence.interval=5m
+          # Note: the Pushgateway never expires metrics. A pushed value persists
+          # until it is overwritten or the group is deleted via the API, and
+          # now across a restart too. That is why staleness is judged from
+          # timestamps in the alert expressions rather than from the presence
+          # of a series.
+          ports:
+            - name: http
+              containerPort: 9091
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            initialDelaySeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pushgateway
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pushgateway
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pushgateway
+spec:
+  selector:
+    app.kubernetes.io/name: pushgateway
+  ports:
+    - name: http
+      port: 9091
+      targetPort: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pushgateway
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pushgateway
+    release: monitoring-kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pushgateway
+  endpoints:
+    - port: http
+      interval: 60s
+      # Essential for a pushgateway: without it Prometheus overwrites the pushed
+      # job and instance labels with those of this scrape target, so every
+      # pushing job would collapse into one identity and the store label would be
+      # lost.
+      honorLabels: true

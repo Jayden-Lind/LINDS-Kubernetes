@@ -1,0 +1,28 @@
+# The world volume, mounted at /config: the world and the admin, banned and
+# permitted lists.
+#
+# The name comes from the old chart. Keep it: a new name needs a copy of the
+# world to a new claim.
+#
+# zfs-iscsi, not NFS: one writer, a zvol of its own with daily snapshots
+# (14 kept) and TRIM.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: saves-directory-valheim-0
+  annotations:
+    # Must exist before the StatefulSet (wave 0), or its template claim wins.
+    argocd.argoproj.io/sync-wave: "-1"
+    # This is the world. Never let a prune take it.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  storageClassName: zfs-iscsi
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      # Grown online from 5Gi on 2026-09-28, at 81% full, when most of it was
+      # the image's hourly world zips. Those are off since 2026-10-21 (BACKUPS
+      # in statefulset.yaml), so the world (~0.5 GB) alone uses this now.
+      # A claim can only grow - the API rejects a smaller request.
+      storage: 10Gi

@@ -1,0 +1,61 @@
+# Valheim is open to the internet (service.yaml). If the server is taken
+# over, this policy keeps it away from the LAN, the other site, the pods, the
+# nodes and the API server. The server can only answer players, ask the
+# cluster DNS, and get to the internet on the ports of Steam and SteamCMD.
+#
+# NOTE: The internet rule names ports. The public address of jd-router-01 is
+# "internet" too, and the router answers SSH, DNS, SNMP and BGP on the
+# cluster VLAN.
+#
+# To see what it drops: hubble observe --namespace valheim --verdict DROPPED
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: valheim-server
+spec:
+  description: "Valheim: players in, cluster DNS and Steam out, nothing else"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: valheim
+      app.kubernetes.io/instance: valheim
+  ingress:
+    # Players and server-browser queries, from the internet and the LAN
+    # (externalTrafficPolicy Local keeps their own addresses).
+    - fromEntities: [world]
+      toPorts:
+        - ports:
+            - port: "2456"
+              endPort: 2457
+              protocol: UDP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+            - port: "27000"
+              endPort: 27100
+              protocol: TCP
+            - port: "27000"
+              endPort: 27100
+              protocol: UDP
+            # Steam networking (STUN and relays).
+            - port: "3478"
+              protocol: UDP
+            - port: "4379"
+              endPort: 4380
+              protocol: UDP

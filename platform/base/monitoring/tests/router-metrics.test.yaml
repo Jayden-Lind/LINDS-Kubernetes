@@ -1,0 +1,543 @@
+# promtool unit tests for ../router-metrics.yaml. Not a manifest, and not in
+# the kustomization.
+#
+#   yq 'select(.kind == "PrometheusRule") | .spec | del(.groups[].rules[].annotations.description)' \
+#     platform/base/monitoring/router-metrics.yaml > /tmp/router-metrics.rules.yaml
+#   promtool check rules /tmp/router-metrics.rules.yaml
+#   promtool test rules platform/base/monitoring/tests/router-metrics.test.yaml
+#
+# Time starts at zero in each test, so timestamps below are small numbers.
+rule_files:
+  - /tmp/router-metrics.rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # --- Reporting ---------------------------------------------------------------
+  - name: node-exporter without the router metrics fires after 10 minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="router-node", instance="jd-router-01"}'
+        values: '1x30'
+      # Written for the first 5 minutes, then the file is gone.
+      - series: 'router_failed_units{job="router-node", instance="jd-router-01"}'
+        values: '0x5 stale'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RouterMetricsMissing
+      - eval_time: 14m
+        alertname: RouterMetricsMissing
+      - eval_time: 18m
+        alertname: RouterMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: node-exporter answers but serves no router_* metrics"
+
+  - name: a file that is no longer written fires once it is 5 minutes old for 5 minutes
+    interval: 1m
+    input_series:
+      # mtime follows the clock for 5 minutes, then stays at 300 s.
+      - series: 'node_textfile_mtime_seconds{job="router-node", instance="jd-router-01", file="/var/lib/prometheus/node-exporter/router.prom"}'
+        values: '0+60x5 300x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RouterMetricsStale
+      - eval_time: 17m
+        alertname: RouterMetricsStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              file: /var/lib/prometheus/node-exporter/router.prom
+            exp_annotations:
+              summary: "jd-router-01: router metrics are 12m 0s old"
+
+  # --- WAN ---------------------------------------------------------------------
+  - name: a one-minute failover does not fire; ten minutes on the backup does
+    interval: 1m
+    input_series:
+      # The backup for one minute at 5m, then from 21m on.
+      - series: 'router_wan_active{job="router-node", instance="jd-router-01", wan="backup", dev="lan0.99"}'
+        values: '0x4 1 0x14 1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RouterOnBackupWAN
+      - eval_time: 25m
+        alertname: RouterOnBackupWAN
+      - eval_time: 32m
+        alertname: RouterOnBackupWAN
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              wan: backup
+              dev: lan0.99
+            exp_annotations:
+              summary: "jd-router-01: on the backup WAN (lan0.99) for 10 minutes or more"
+
+  - name: a backup WAN that fails its checks for 15 minutes fires
+    interval: 1m
+    input_series:
+      - series: 'router_wan_healthy{job="router-node", instance="jd-router-01", wan="backup", dev="lan0.99"}'
+        values: '1x10 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RouterBackupWANDown
+      - eval_time: 27m
+        alertname: RouterBackupWANDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              wan: backup
+              dev: lan0.99
+            exp_annotations:
+              summary: "jd-router-01: the backup WAN (lan0.99) fails its health checks"
+
+  # --- VPN ---------------------------------------------------------------------
+  - name: a two-minute tunnel gap (a reboot) does not fire; five minutes down does
+    interval: 1m
+    input_series:
+      - series: 'router_ipsec_up{job="router-node", instance="jd-router-01", conn="LINDS"}'
+        values: '1x4 0 0 1x13 0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RouterTunnelDown
+      - eval_time: 27m
+        alertname: RouterTunnelDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              conn: LINDS
+            exp_annotations:
+              summary: "jd-router-01: IPsec tunnel LINDS down for 5 minutes"
+
+  - name: a cluster peer that FRR forgot fires; the static peer is quiet while the tunnel is down
+    interval: 1m
+    input_series:
+      # A cluster peer counts only while Prometheus can scrape the router.
+      - series: 'up{job="router-node", instance="jd-router-01"}'
+        values: '1x40'
+      - series: 'router_bgp_peer_up{job="router-node", instance="jd-router-01", peer="10.0.53.200", kind="cluster"}'
+        values: '1x40'
+      # The session ends at 11m and FRR deletes the dynamic peer: no samples.
+      - series: 'router_bgp_peer_up{job="router-node", instance="jd-router-01", peer="10.0.53.201", kind="cluster"}'
+        values: '1x10 stale'
+      # The tunnel and the session over it both go down at 5m.
+      - series: 'router_bgp_peer_up{job="router-node", instance="jd-router-01", peer="10.255.0.2", kind="static"}'
+        values: '1x4 0x35'
+      - series: 'router_ipsec_up{job="router-node", instance="jd-router-01", conn="LINDS"}'
+        values: '1x4 0x35'
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: RouterBGPPeerDown
+      - eval_time: 25m
+        alertname: RouterBGPPeerDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              peer: 10.0.53.201
+              kind: cluster
+            exp_annotations:
+              summary: "jd-router-01: BGP peer 10.0.53.201 (cluster) down for 10 minutes"
+
+  - name: the static peer down while the tunnel is up fires
+    interval: 1m
+    input_series:
+      - series: 'router_bgp_peer_up{job="router-node", instance="jd-router-01", peer="10.255.0.2", kind="static"}'
+        values: '1x4 0x30'
+      - series: 'router_ipsec_up{job="router-node", instance="jd-router-01", conn="LINDS"}'
+        values: '1x35'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: RouterBGPPeerDown
+      - eval_time: 17m
+        alertname: RouterBGPPeerDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              peer: 10.255.0.2
+              kind: static
+            exp_annotations:
+              summary: "jd-router-01: BGP peer 10.255.0.2 (static) down for 10 minutes"
+
+  - name: a WireGuard peer that stops answering fires after 15 minutes; never (-1) does not
+    interval: 1m
+    input_series:
+      # Renewed every two minutes; the last handshake is at 9m.
+      - series: 'router_wireguard_handshake_age_seconds{job="router-node", instance="jd-router-01", iface="wg10"}'
+        values: '0 60 120 0 60 120 0 60 120 0 60+60x20'
+      - series: 'router_wireguard_handshake_age_seconds{job="router-node", instance="jd-router-01", iface="wg101"}'
+        values: '-1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RouterWireGuardStale
+      - eval_time: 26m
+        alertname: RouterWireGuardStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              iface: wg10
+            exp_annotations:
+              summary: "jd-router-01: no WireGuard handshake on wg10 for 17m 0s"
+
+  # --- LAN ---------------------------------------------------------------------
+  - name: a DHCP pool over 90% for 15 minutes fires; one at 50% does not
+    interval: 1m
+    input_series:
+      - series: 'router_dhcp_addresses_assigned{job="router-node", instance="jd-router-01", subnet="10.0.52.0/24", interface="lan0.52"}'
+        values: '100x5 190x30'
+      - series: 'router_dhcp_addresses_total{job="router-node", instance="jd-router-01", subnet="10.0.52.0/24", interface="lan0.52"}'
+        values: '198x35'
+      - series: 'router_dhcp_addresses_assigned{job="router-node", instance="jd-router-01", subnet="10.0.50.0/24", interface="lan0"}'
+        values: '99x35'
+      - series: 'router_dhcp_addresses_total{job="router-node", instance="jd-router-01", subnet="10.0.50.0/24", interface="lan0"}'
+        values: '198x35'
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: RouterDHCPPoolNearlyFull
+      - eval_time: 23m
+        alertname: RouterDHCPPoolNearlyFull
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              subnet: 10.0.52.0/24
+              interface: lan0.52
+            exp_annotations:
+              summary: "jd-router-01: DHCP pool 10.0.52.0/24 (lan0.52) is 95.96% used"
+
+  - name: conntrack over 80% of the limit for 5 minutes fires
+    interval: 1m
+    input_series:
+      - series: 'node_nf_conntrack_entries{job="router-node", instance="jd-router-01"}'
+        values: '2960x5 450000x20'
+      - series: 'node_nf_conntrack_entries_limit{job="router-node", instance="jd-router-01"}'
+        values: '524288x25'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: RouterConntrackNearlyFull
+      - eval_time: 13m
+        alertname: RouterConntrackNearlyFull
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: conntrack table 85.83% full"
+
+  - name: failed units for 5 minutes fire
+    interval: 1m
+    input_series:
+      - series: 'router_failed_units{job="router-node", instance="jd-router-01"}'
+        values: '0x5 2x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: RouterServiceFailed
+      - eval_time: 13m
+        alertname: RouterServiceFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: failed systemd units: 2"
+
+  - name: updates of any origin fire after 7 days, and an upgrade clears them
+    interval: 5m
+    input_series:
+      - series: 'router_updates_pending{job="router-node", instance="jd-router-01", origin="other"}'
+        values: '0x10 3x2400 0x200'
+      - series: 'router_updates_pending{job="router-node", instance="jd-router-01", origin="security"}'
+        values: '0x2610'
+    alert_rule_test:
+      - eval_time: 160h
+        alertname: RouterUpdatesPending
+      - eval_time: 180h
+        alertname: RouterUpdatesPending
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: 3 package updates waiting for 7 days"
+      - eval_time: 210h
+        alertname: RouterUpdatesPending
+
+  - name: a newer kernel that does not run fires after 7 days
+    interval: 5m
+    input_series:
+      - series: 'router_reboot_required{job="router-node", instance="jd-router-01"}'
+        values: '0x10 1x2400'
+    alert_rule_test:
+      - eval_time: 160h
+        alertname: RouterRebootPending
+      - eval_time: 180h
+        alertname: RouterRebootPending
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: a newer kernel has waited 7 days for a reboot"
+
+  - name: Suricata off its queue fires after 10 minutes
+    interval: 1m
+    input_series:
+      - series: 'router_ips_enabled{job="router-node", instance="jd-router-01"}'
+        values: '1x30'
+      - series: 'router_ips_attached{job="router-node", instance="jd-router-01"}'
+        values: '1x5 0x25'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: RouterIPSNotAttached
+      - eval_time: 20m
+        alertname: RouterIPSNotAttached
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: Suricata is not on its queue, so nothing is blocked"
+
+  - name: blocking off for a short test does not fire; off for an hour does
+    interval: 1m
+    input_series:
+      - series: 'router_ips_enabled{job="router-node", instance="jd-router-01"}'
+        values: '1x5 0x40 1x20 0x70'
+    alert_rule_test:
+      - eval_time: 44m
+        alertname: RouterIPSOff
+      - eval_time: 60m
+        alertname: RouterIPSOff
+      - eval_time: 130m
+        alertname: RouterIPSOff
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: Suricata blocking has been off for an hour"
+
+  # --- Port forwards ------------------------------------------------------------
+  - name: the forward daemon losing the API fires after 15 minutes
+    interval: 1m
+    input_series:
+      - series: 'router_port_forward_api_up{job="router-node", instance="jd-router-01"}'
+        values: '1x5 0x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RouterPortForwardAPIDown
+      - eval_time: 22m
+        alertname: RouterPortForwardAPIDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: k8s-port-forward cannot list Services, the port forwards are frozen"
+
+  - name: a refused request fires after 15 minutes and names the Service
+    interval: 1m
+    input_series:
+      - series: 'router_port_forward_rejected{job="router-node", instance="jd-router-01", namespace="games", service="mc", request="500/udp", reason="WAN port 500/udp is reserved for the router"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RouterPortForwardRefused
+      - eval_time: 16m
+        alertname: RouterPortForwardRefused
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              namespace: games
+              service: mc
+              request: 500/udp
+              reason: WAN port 500/udp is reserved for the router
+            exp_annotations:
+              summary: "games/mc: 500/udp is not forwarded: WAN port 500/udp is reserved for the router"
+
+  - name: a textfile that stops changing fires; one written every round does not
+    interval: 1m
+    input_series:
+      # Written every minute for 10 minutes, then never again.
+      - series: 'node_textfile_mtime_seconds{job="router-node", instance="jd-router-01", file="/var/lib/prometheus/node-exporter/k8s_port_forward.prom"}'
+        values: '0+60x10 600x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RouterPortForwardStale
+      - eval_time: 21m
+        alertname: RouterPortForwardStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-node
+              instance: jd-router-01
+              file: /var/lib/prometheus/node-exporter/k8s_port_forward.prom
+            exp_annotations:
+              summary: "jd-router-01: k8s-port-forward has not run for 11m 0s"
+
+  # --- DNS ---------------------------------------------------------------------
+  - name: SERVFAIL at 10% of a busy router fires; 2% does not
+    interval: 1m
+    input_series:
+      - series: 'router_dns_queries_total{job="router-node", instance="jd-router-01"}'
+        values: '0+100x60'
+      - series: 'router_dns_answers_total{job="router-node", instance="jd-router-01", rcode="SERVFAIL"}'
+        values: '0+10x60'
+      - series: 'router_dns_answers_total{job="router-node", instance="jd-router-01", rcode="NOERROR"}'
+        values: '0+90x60'
+      - series: 'router_dns_queries_total{job="router-node", instance="other"}'
+        values: '0+100x60'
+      - series: 'router_dns_answers_total{job="router-node", instance="other", rcode="SERVFAIL"}'
+        values: '0+2x60'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: RouterDNSServfailHigh
+      - eval_time: 30m
+        alertname: RouterDNSServfailHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: 10% of DNS answers are SERVFAIL"
+
+  - name: a quiet router whose few answers all fail does not fire
+    interval: 1m
+    input_series:
+      # One question every 5 minutes, every one SERVFAIL.
+      - series: 'router_dns_queries_total{job="router-node", instance="jd-router-01"}'
+        values: '0 0 0 0 0 1 1 1 1 1 2 2 2 2 2 3 3 3 3 3 4 4 4 4 4 5 5 5 5 5 6 6 6 6 6 7'
+      - series: 'router_dns_answers_total{job="router-node", instance="jd-router-01", rcode="SERVFAIL"}'
+        values: '0 0 0 0 0 1 1 1 1 1 2 2 2 2 2 3 3 3 3 3 4 4 4 4 4 5 5 5 5 5 6 6 6 6 6 7'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RouterDNSServfailHigh
+
+  - name: Unbound not answering for 3 minutes fires as critical
+    interval: 1m
+    input_series:
+      - series: 'router_dns_up{job="router-node", instance="jd-router-01"}'
+        values: '1x5 0x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: RouterDNSDown
+      - eval_time: 10m
+        alertname: RouterDNSDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: router-node
+              instance: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: Unbound is not answering, the networks have no DNS"
+
+  # --- Suricata ----------------------------------------------------------------
+  - name: EVE lines stop and the alert fires once 15 minutes have nothing
+    interval: 1m
+    input_series:
+      # 50 lines a minute for 20 minutes, then none (the series stays: Alloy
+      # keeps it for 24 h).
+      - series: 'loki_process_custom_suricata_eve_lines_total{hostname="jd-router-01", job="integrations/alloy"}'
+        values: '0+50x20 1000x40'
+      # The other router sends lines all the time.
+      - series: 'loki_process_custom_suricata_eve_lines_total{hostname="linds-router-01", job="integrations/alloy"}'
+        values: '0+50x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RouterSuricataNoLogs
+      - eval_time: 30m
+        alertname: RouterSuricataNoLogs
+      - eval_time: 37m
+        alertname: RouterSuricataNoLogs
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              hostname: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: no Suricata EVE lines in Loki for 15 minutes"
+
+  - name: a series that has gone (Alloy restarted, or 24 h idle) fires an hour after its last sample
+    interval: 1m
+    input_series:
+      - series: 'loki_process_custom_suricata_eve_lines_total{hostname="jd-router-01", job="integrations/alloy"}'
+        values: '0+50x20 _x80'
+      # The other router sends lines all the time.
+      - series: 'loki_process_custom_suricata_eve_lines_total{hostname="linds-router-01", job="integrations/alloy"}'
+        values: '0+50x100'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: RouterSuricataNoLogs
+      - eval_time: 85m
+        alertname: RouterSuricataNoLogs
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              hostname: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: no Suricata EVE lines in Loki for 15 minutes"
+
+  - name: capture drops over 1000 in 15 minutes fire, a small blip does not
+    interval: 1m
+    input_series:
+      - series: 'loki_process_custom_suricata_kernel_drops_total{hostname="jd-router-01", job="integrations/alloy"}'
+        values: '0x10 300x20 5000x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RouterSuricataCaptureDrops
+      # The jump is 4700; increase() extrapolates to the edges of the window.
+      - eval_time: 33m
+        alertname: RouterSuricataCaptureDrops
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              hostname: jd-router-01
+            exp_annotations:
+              summary: "jd-router-01: Suricata missed 5k packets in 15 minutes"
+
+  # --- Latency probe -----------------------------------------------------------
+  - name: a smokeping target that stops counting fires after 10 + 5 minutes
+    interval: 1m
+    input_series:
+      # One ping a second for 20 minutes, then none.
+      - series: 'smokeping_requests_total{job="router-smokeping", instance="jd-router-01", host="1.1.1.1", ip="1.1.1.1"}'
+        values: '0+60x20 1200x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: RouterLatencyProbeStalled
+      - eval_time: 40m
+        alertname: RouterLatencyProbeStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: router-smokeping
+              instance: jd-router-01
+              host: 1.1.1.1
+              ip: 1.1.1.1
+            exp_annotations:
+              summary: "jd-router-01: smokeping sends no ping to 1.1.1.1"

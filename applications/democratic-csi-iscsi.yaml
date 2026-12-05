@@ -5,13 +5,13 @@ metadata:
   namespace: argocd
 spec:
   project: default
-  # democratic-csi/ renders the chart (kustomization.yaml, values.yaml) and
+  # platform/democratic-csi/ renders the chart (kustomization.yaml, values.yaml) and
   # patches it, and adds the node plugin's iscsiadm wrapper. Renovate's
   # kustomize manager updates the chart version there.
   source:
     repoURL: https://github.com/Jayden-Lind/LINDS-Kubernetes
     targetRevision: master
-    path: democratic-csi
+    path: platform/democratic-csi
   destination:
     server: https://kubernetes.default.svc
     namespace: democratic-csi

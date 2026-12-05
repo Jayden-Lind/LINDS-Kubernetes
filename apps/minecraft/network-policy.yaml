@@ -1,0 +1,45 @@
+# Minecraft is open to the internet (service.yaml). If the server is taken
+# over, this policy keeps it away from the LAN, the other site, the pods, the
+# nodes and the API server. The server can only answer players, ask the
+# cluster DNS, and use HTTPS on the internet (Mojang, Paper, Modrinth).
+#
+# NOTE: The internet rule names the port, as in
+# apps/valheim/network-policy.yaml.
+#
+# To see what it drops: hubble observe --namespace minecraft --verdict DROPPED
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: minecraft-server
+spec:
+  description: "Minecraft: players in, cluster DNS and HTTPS out, nothing else"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft
+      app.kubernetes.io/instance: minecraft
+  ingress:
+    # Players, from the internet and the LAN (externalTrafficPolicy Local
+    # keeps their own addresses, so both arrive as `world`).
+    - fromEntities: [world]
+      toPorts:
+        - ports:
+            - port: "25565"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

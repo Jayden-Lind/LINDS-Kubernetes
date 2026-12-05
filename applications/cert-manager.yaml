@@ -29,7 +29,7 @@ spec:
               enabled: true
     - repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
       targetRevision: HEAD
-      path: cert-manager/
+      path: platform/cert-manager/
   syncPolicy:
     automated:
       prune: true

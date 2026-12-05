@@ -1,0 +1,41 @@
+# CoreDNS at both sites.
+#
+# Talos manages the CoreDNS Deployment and the kube-dns Service. These two
+# manifests are partial: with ServerSideApply, Argo CD manages only the
+# fields here, and selfHeal puts them back after a Kubernetes upgrade.
+#
+# - Four replicas, spread over `datacenter`: two for each site.
+# - PreferSameZone: a pod uses the replica of its site, and the other site
+#   if its site has none.
+#
+# CAUTION: The spread applies only when the scheduler places a pod. After a
+# restart, all replicas can be on one node. The profile `coredns-site-spread`
+# in applications/kube-descheduler.yaml evicts the surplus. Keep the two
+# together.
+#
+# NOTE: This is not in platform/base/. A Deployment with no selector is not
+# valid for kubeconform, and the Application applies it with Validate=false.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  replicas: 4
+  template:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: datacenter
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              k8s-app: kube-dns
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-dns
+  namespace: kube-system
+spec:
+  trafficDistribution: PreferSameZone

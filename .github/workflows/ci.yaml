@@ -1,0 +1,148 @@
+name: CI
+
+# The checks of each pull request and of master. They need no secret and no
+# access to the cluster, so they run on the runners of GitHub.
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # renovate: datasource=github-releases depName=yannh/kubeconform
+  KUBECONFORM_VERSION: v0.8.0
+  # renovate: datasource=docker depName=prom/prometheus
+  PROMETHEUS_VERSION: v3.16.0
+  # renovate: datasource=pypi depName=yamllint
+  YAMLLINT_VERSION: 1.38.0
+  # renovate: datasource=docker depName=koalaman/shellcheck
+  SHELLCHECK_VERSION: v0.12.0
+
+jobs:
+  manifests:
+    name: Manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # The schemas of the CRDs that the kustomizations pin come first. The
+      # CRDs catalog follows the newest versions and can disagree with them.
+      KUBECONFORM_ARGS: >-
+        -strict
+        -summary
+        -ignore-missing-schemas
+        -schema-location default
+        -schema-location crd-schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+        -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install kubeconform
+        run: |
+          set -euo pipefail
+          base="https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}"
+          curl -fsSLO "${base}/kubeconform-linux-amd64.tar.gz"
+          curl -fsSL "${base}/CHECKSUMS" | grep ' kubeconform-linux-amd64.tar.gz$' | sha256sum -c
+          tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+          # The script that makes a JSON schema from a CRD, of the same version.
+          curl -fsSLO "https://raw.githubusercontent.com/yannh/kubeconform/${KUBECONFORM_VERSION}/scripts/openapi2jsonschema.py"
+
+      - name: Make the schemas of the pinned CRDs
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet pyyaml
+          urls=$(git ls-files '*kustomization.yaml' \
+            | xargs grep -hoE '^[[:space:]]*-[[:space:]]+https://[^[:space:]]+\.ya?ml' \
+            | sed -E 's/^[[:space:]]*-[[:space:]]+//' | sort -u)
+          echo "The CRDs come from:"; echo "${urls}"
+          mkdir -p crd-schemas
+          root="${PWD}"
+          echo "${urls}" | (cd crd-schemas \
+            && xargs -r "${root}/.venv/bin/python" "${root}/openapi2jsonschema.py")
+
+      - name: Build and validate each kustomization
+        run: |
+          set -euo pipefail
+          read -ra args <<< "${KUBECONFORM_ARGS}"
+          for dir in $(git ls-files '*kustomization.yaml' | xargs -n1 dirname); do
+            echo "--- ${dir}"
+            # --enable-helm: platform/democratic-csi makes its manifests from a chart.
+            kubectl kustomize --enable-helm "${dir}" | kubeconform "${args[@]}"
+          done
+
+      - name: Validate the Applications
+        run: |
+          read -ra args <<< "${KUBECONFORM_ARGS}"
+          kubeconform "${args[@]}" applications/
+
+  rules:
+    name: Alert rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # promtool comes from the Prometheus image. The tests read the rule
+      # files in /tmp.
+      - name: Install promtool
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bin"
+          cat > "${RUNNER_TEMP}/bin/promtool" <<SH
+          #!/bin/sh
+          exec docker run --rm --user "$(id -u):$(id -g)" -v /tmp:/tmp -v "${PWD}:${PWD}" -w "${PWD}" \
+            --entrypoint promtool "prom/prometheus:${PROMETHEUS_VERSION}" "\$@"
+          SH
+          chmod +x "${RUNNER_TEMP}/bin/promtool"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+
+      - name: Test the rules
+        run: .github/scripts/test-rules.sh
+
+  generated:
+    name: Generated files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make the generated files again
+        run: .github/scripts/check-generated.sh
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: yamllint
+        run: |
+          pipx install "yamllint==${YAMLLINT_VERSION}"
+          yamllint .
+
+      # The image has a fixed version. The shellcheck of the runner changes.
+      - name: shellcheck
+        run: |
+          git ls-files -z '*.sh' | xargs -0 \
+            docker run --rm -v "${PWD}:/mnt" -w /mnt "koalaman/shellcheck:${SHELLCHECK_VERSION}"
+
+      - name: actionlint
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color

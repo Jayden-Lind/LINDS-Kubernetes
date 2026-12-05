@@ -1,5 +1,5 @@
 ---
-# Partial-manifest patches on Talos's CoreDNS (coredns/): spread the replicas
+# Partial-manifest patches on Talos's CoreDNS (platform/coredns/): spread the replicas
 # across both sites and prefer the local one. See the comments in that file.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -17,7 +17,7 @@ spec:
   source:
     repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
     targetRevision: HEAD
-    path: "coredns"
+    path: "platform/coredns"
   destination:
     server: "https://kubernetes.default.svc"
     namespace: kube-system

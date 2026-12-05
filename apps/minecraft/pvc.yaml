@@ -1,0 +1,27 @@
+# The server directory, mounted at /data: the worlds, the Paper jar, the
+# plugins, the configuration and the logs.
+#
+# zfs-iscsi: a zvol of its own on jd-proxmox-02, with daily snapshots (14
+# kept) and TRIM.
+#
+# The volume has two saves: world/ (the 2025 server) and LINDS/ (the 2023
+# server). LEVEL in statefulset.yaml selects the one to load.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minecraft-data
+  annotations:
+    # Must exist before the StatefulSet.
+    argocd.argoproj.io/sync-wave: "-1"
+    # This is the world. Never let a prune take it.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  storageClassName: zfs-iscsi
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      # ~1 GB of worlds and ~0.3 GB of server files on day one. The zvol is
+      # sparse, so the headroom costs nothing until it is used. A claim can
+      # only grow.
+      storage: 20Gi

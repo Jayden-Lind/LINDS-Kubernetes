@@ -1,0 +1,81 @@
+# Adds the "server auth" Extended Key Usage to the Certificate of each Ingress,
+# and gives it an ECDSA P-384 key. iOS and macOS refuse a server certificate
+# that has no serverAuth usage, and the CA issuer adds only what is asked for.
+#
+# - cert-manager.io/duration is set to the default of 90 days on purpose:
+#   ingress-shim does not compare the usages, so only this change makes it
+#   update a Certificate that exists.
+# - Each annotation is added only if it is absent: a value set by hand wins.
+# - CAUTION: The conditions are in the policy two times on purpose.
+#   matchConditions is for admission, and targetMatchConditions is for the
+#   scan of the Ingresses that exist. With matchConditions only, the scan
+#   patches all Ingresses.
+---
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: ingress-cert-server-auth
+spec:
+  evaluation:
+    admission:
+      enabled: true
+    mutateExisting:
+      enabled: true
+    # Defaulted by the API server; declared so ArgoCD doesn't report drift.
+    skipBackgroundRequests: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["networking.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["ingresses"]
+  matchConditions:
+    - name: has-cert-manager-issuer
+      expression: >-
+        object.metadata.?annotations[?'cert-manager.io/cluster-issuer'].hasValue() ||
+        object.metadata.?annotations[?'cert-manager.io/issuer'].hasValue()
+    - name: something-to-add
+      expression: >-
+        !object.metadata.?annotations[?'cert-manager.io/usages'].hasValue() ||
+        !object.metadata.?annotations[?'cert-manager.io/duration'].hasValue() ||
+        !object.metadata.?annotations[?'cert-manager.io/private-key-algorithm'].hasValue() ||
+        !object.metadata.?annotations[?'cert-manager.io/private-key-size'].hasValue()
+  targetMatchConditions:
+    - name: has-cert-manager-issuer
+      expression: >-
+        object.metadata.?annotations[?'cert-manager.io/cluster-issuer'].hasValue() ||
+        object.metadata.?annotations[?'cert-manager.io/issuer'].hasValue()
+    - name: something-to-add
+      expression: >-
+        !object.metadata.?annotations[?'cert-manager.io/usages'].hasValue() ||
+        !object.metadata.?annotations[?'cert-manager.io/duration'].hasValue() ||
+        !object.metadata.?annotations[?'cert-manager.io/private-key-algorithm'].hasValue() ||
+        !object.metadata.?annotations[?'cert-manager.io/private-key-size'].hasValue()
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          (!object.metadata.?annotations[?'cert-manager.io/usages'].hasValue() ?
+            [JSONPatch{
+              op: "add",
+              path: "/metadata/annotations/" + jsonpatch.escapeKey("cert-manager.io/usages"),
+              value: "digital signature, key encipherment, server auth"
+            }] : []) +
+          (!object.metadata.?annotations[?'cert-manager.io/duration'].hasValue() ?
+            [JSONPatch{
+              op: "add",
+              path: "/metadata/annotations/" + jsonpatch.escapeKey("cert-manager.io/duration"),
+              value: "2160h"
+            }] : []) +
+          (!object.metadata.?annotations[?'cert-manager.io/private-key-algorithm'].hasValue() ?
+            [JSONPatch{
+              op: "add",
+              path: "/metadata/annotations/" + jsonpatch.escapeKey("cert-manager.io/private-key-algorithm"),
+              value: "ECDSA"
+            }] : []) +
+          (!object.metadata.?annotations[?'cert-manager.io/private-key-size'].hasValue() ?
+            [JSONPatch{
+              op: "add",
+              path: "/metadata/annotations/" + jsonpatch.escapeKey("cert-manager.io/private-key-size"),
+              value: "384"
+            }] : [])
