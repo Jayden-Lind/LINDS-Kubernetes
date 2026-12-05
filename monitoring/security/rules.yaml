@@ -1,33 +1,19 @@
-# Alerts on logins and on logs that stop, read from the logs in Loki.
+# Alerts on logins, and on logs that stop, read from the logs in Loki.
+# They add to platform/base/monitoring/windows-security-alerts.yaml (attacks
+# on the domain) and platform/base/monitoring/router-vpn-alerts.yaml (VPN
+# logins). The first file tells how the ruler of Loki loads the rules.
 #
-# These add to the alerts in platform/base/monitoring/windows-security-alerts.yaml
-# (attacks on the domain) and platform/base/monitoring/router-vpn-alerts.yaml (VPN
-# logins). That file tells how the ruler is set up: Loki's ruler runs the
-# rules, and its rules sidecar loads every ConfigMap in this namespace that
-# has the label loki_rule.
+# - Each alert has the label category="security". Alertmanager sends it to
+#   the receiver discord-security one time, with no "resolved" message.
+# - Most alerts fire while the event is less than 10 minutes old.
+# - A rule must not fire on normal activity. Each rule fired zero times on
+#   29 days of logs.
+# - The rules name no person, account or address.
+# - The address of a login is the label src, not "source": the Windows logs
+#   have metadata with that name.
 #
-# Each alert has the label category="security". Alertmanager sends these to
-# the receiver discord-security, once, and sends no "resolved" message
-# (platform/base/monitoring/alertmanager-config.yaml). Most alerts here say that
-# something happened: they fire while the event is less than 10 minutes old,
-# then end by themselves.
-#
-# The base rate in each comment is the number of times that the rule would
-# have fired on the logs of 2026-10-30 to 2026-11-28 (all that Loki keeps).
-# A rule that fires on normal activity is worse than no rule, so each rule
-# here fired zero times on those 29 days.
-#
-# The rules name no person, account or address. A login by a person who is
-# allowed in still fires a rule if it is unusual, for example a password
-# login. Read the alert, then the dashboard "Access and logins"
-# (uid security-access).
-#
-# The address that a login came from is the label src. It is not "source":
-# the Windows logs have structured metadata with that name, and LogQL renames
-# a parsed label that has the name of an existing one (source_extracted).
-#
-# To test a rule without an alert, run its expression in Grafana Explore
-# (data source Loki) over a time range that has the event.
+# To test a rule, run its expression in Grafana Explore (data source Loki)
+# over a time range that has the event.
 apiVersion: v1
 kind: ConfigMap
 metadata:

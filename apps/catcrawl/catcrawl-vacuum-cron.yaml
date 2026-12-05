@@ -1,29 +1,10 @@
-# Weekly post-crawl maintenance for the three crawler databases.
+# The weekly maintenance of the three crawler databases, after the crawls.
+# Each crawl writes most rows of its products table again, so the tables have
+# dead rows and old statistics.
 #
-# Every crawl rewrites most of its products table whether or not anything
-# changed: last_seen_at is touched on every row the crawl sees (~26,000 for
-# Woolworths), and an UPDATE in Postgres writes a new row version and leaves
-# the old one dead. Autovacuum does get to them, but its thresholds are tuned
-# for a steady trickle of writes rather than one bulk rewrite a week, so the
-# tables carried dead space between crawls and the planner worked from
-# statistics taken before the rewrite. Until now this was reclaimed by hand.
-#
-# This runs a PLAIN `VACUUM (ANALYZE)`, deliberately NOT `VACUUM FULL`:
-#
-#   * VACUUM FULL holds an ACCESS EXCLUSIVE lock for its entire run, so every
-#     reader blocks — including catcrawl-viewer, which serves
-#     catcrawl.linds.com.au from these same tables. Plain VACUUM takes only
-#     SHARE UPDATE EXCLUSIVE and does not block reads or writes.
-#   * VACUUM FULL rewrites the table into a new relfilenode, so it needs as
-#     much free space again as the table and its indexes already occupy, and
-#     rebuilds every index on the way.
-#   * It also hands the reclaimed space back to the filesystem, which only
-#     helps a table that is shrinking for good. These tables are rewritten to
-#     roughly the same size every week, so what they want is space returned to
-#     the table for the next crawl to reuse — which is what plain VACUUM does.
-#
-# So VACUUM FULL stays a deliberate, supervised, manual act. Nothing in this
-# repo should ever issue it on a schedule.
+# WARNING: This runs a plain `VACUUM (ANALYZE)`. Never run `VACUUM FULL` on a
+# schedule: it locks the table for all readers, catcrawl-viewer too, and it
+# needs as much free space again as the table uses.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

@@ -1,29 +1,22 @@
 # Alerts on attacks against the Windows domain, read from the event logs in
 # Loki.
 #
-# How the events get here: Grafana Alloy on each Windows server sends its
-# event logs to Loki (LINDS-Ansible, role windows_logs). From the Security log
-# it sends only what its XPath query selects, so each Security event that a
-# rule below reads must also be in that query.
+# - Grafana Alloy on each Windows server sends the event logs to Loki
+#   (LINDS-Ansible, role windows_logs). From the Security log it sends only
+#   what its XPath query selects.
+#   CAUTION: An event that a rule below reads must also be in that query.
+# - The ruler of Loki runs the rules each minute and sends the alerts to
+#   Alertmanager (applications/monitoring-loki.yaml, loki.rulerConfig). The
+#   rules sidecar loads each ConfigMap in this namespace that has the label
+#   loki_rule.
+# - An alert fires while the event is less than 10 minutes old. Alertmanager
+#   sends it to the receiver discord-security, with no "resolved" message.
+# - A rule makes event_data (the EventData of the event, as XML) the line and
+#   reads each field with regexp. The event ID is structured metadata
+#   (event_id), not a label.
 #
-# How the rules run: Loki's ruler runs them every minute and sends the alerts
-# to Alertmanager (applications/monitoring-loki.yaml, loki.rulerConfig). The
-# rules sidecar in the Loki pod loads every ConfigMap in this namespace that
-# has the label loki_rule.
-#
-# Each alert says that something happened. It fires while the event is less
-# than 10 minutes old, then ends by itself. Alertmanager sends these alerts
-# (label category="security") to the receiver discord-security, which sends
-# no "resolved" message (alertmanager-config.yaml).
-#
-# How a rule reads an event: each line in Loki is the JSON event of
-# loki.source.windowsevent. Its event_data field is the EventData of the
-# event as XML, <Data Name='Field'>value</Data>. A rule makes event_data the
-# line (line_format) and reads each field with regexp. The event ID is
-# structured metadata (event_id), not a label.
-#
-# To test a rule without an alert, run its expression in Grafana Explore
-# (data source Loki) over a time range that has the event.
+# To test a rule, run its expression in Grafana Explore (data source Loki)
+# over a time range that has the event.
 apiVersion: v1
 kind: ConfigMap
 metadata:

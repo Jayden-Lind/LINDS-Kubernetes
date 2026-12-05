@@ -1,32 +1,18 @@
 # Alerts on the blackbox probes (scrape-configs.yaml, made by targets.py).
-# They go to Discord through platform/base/monitoring/alertmanager-config.yaml by the
-# default route, and like every alert there each is sent once when it starts
-# and once when it resolves. Two of its rules shape what arrives:
+# They go to Discord by the default route of
+# platform/base/monitoring/alertmanager-config.yaml. Two rules of that route
+# change what arrives:
 #
 # - While RouterTunnelDown fires for the LINDS tunnel, alerts with
-#   site="linds" are held back. A probe's site is the target's, so the LINDS
-#   targets are held back; the LINDS exporter's own scrapes (up, so
-#   PrometheusTargetDown) carry site="linds" too (targets.py says how).
-# - A critical alert holds back the warnings of the same name. So while a
-#   critical ProbeTargetDown fires (DNS, identity, platform), the warning
-#   ones wait: what follows from a DNS or AD outage (every app by name) is
-#   not sent as well. An unrelated warning waits too, and arrives when the
-#   critical resolves, if it still fires then.
+#   site="linds" are held back.
+# - A critical alert holds back the warnings of the same name.
 #
-# Each target is probed from both sites. "Down" is down from every site that
-# answers: max over vantage. Down from one site only is ProbeFailsFromOneSite,
-# one alert per site, not one per target.
+# Each target is probed from both sites. "Down" is down from each site that
+# answers. Down from one site only is ProbeFailsFromOneSite.
 #
-# Not here, because another alert already says it:
-# - an exporter that does not answer its scrapes: PrometheusTargetDown
-#   (platform/base/monitoring/alerts.yaml), for each of its targets. Each site runs
-#   two replicas, so that takes both.
-# - the certificates cert-manager issues (label cert="cert-manager"):
-#   CertificateExpiringSoon and CertificateExpiringCritical (alerts.yaml).
-# - Unbound down on a router (RouterDNSDown), the API server's scrape failing
-#   (KubeAPIDown), the catcrawl viewer's pod (CatcrawlViewerDown), the
-#   Proxmox API unreadable (PrometheusTargetDown for job pve): the matching
-#   probes are held back while those fire (the `unless` clauses below).
+# A probe has no alert here if a different alert says the same:
+# PrometheusTargetDown, CertificateExpiringSoon, RouterDNSDown, KubeAPIDown
+# and CatcrawlViewerDown (the `unless` clauses below).
 #
 # Tests: tests/rules.test.yaml.
 apiVersion: monitoring.coreos.com/v1

@@ -1,37 +1,18 @@
-# iscsiadm for the democratic-csi node plugin
-# (values.yaml in this directory mounts it over the image's
-# /usr/local/sbin/iscsiadm).
+# iscsiadm for the node plugin of democratic-csi. values.yaml mounts it over
+# /usr/local/sbin/iscsiadm of the image.
 #
-# It is the image's own wrapper (docker/iscsiadm in democratic-csi: run the
-# host's iscsiadm in iscsid's namespaces), with one step added before a
-# logout: wait until no filesystem on the session's disks is still mounted
-# anywhere on the node.
+# It is the wrapper of the image with one more step: before a logout, it waits
+# until no filesystem on the disks of the session is mounted on the node.
+# Without the wait, a logout can remove a disk that a container still writes
+# to, and the filesystem gets errors.
 #
-# Why: when a pod with a zfs-iscsi volume stops, democratic-csi unmounts the
-# staging path and then logs the iSCSI session out at once. If a process of
-# the old container has not exited yet, the filesystem is still mounted in
-# that container's mount namespace, so the unmount does not shut it down.
-# The logout then removes the disk under it: its last writes fail ("device
-# offline error", "potential data loss", aborted journal), and the
-# filesystem records errors. Seen on Plex, Jackett, Postgres and Loki
-# volumes between 2026-10-20 and 2026-10-26.
+# The wait is at most ISCSIADM_LOGOUT_WAIT seconds (default 25): democratic-csi
+# stops an iscsiadm call after 30 s.
 #
-# The kernel removes /sys/fs/ext4/<disk> (or /sys/fs/xfs/<disk>) only when
-# the last mount is gone and the filesystem has written everything back. The
-# logout waits for that, so it always follows a clean unmount.
+# CAUTION: Do not set ISCSI_DEFAULT_TIMEOUT to make the limit longer. Each
+# iscsiadm call then fails with ERR_OUT_OF_RANGE, and no iSCSI volume mounts.
 #
-# The wait is limited to ISCSIADM_LOGOUT_WAIT seconds (default 25). After
-# that the node syncs and logs out anyway, as before but without dirty data.
-# democratic-csi stops an iscsiadm call after 30 s; the wait stays below
-# that. If it ever stops one during the wait, no logout has happened yet,
-# and kubelet retries the unstage.
-#
-# CAUTION: do not set ISCSI_DEFAULT_TIMEOUT to make the limit longer.
-# democratic-csi passes it to Node as a string, and every iscsiadm call
-# then fails with ERR_OUT_OF_RANGE: no iSCSI volume mounts or unmounts
-# (2026-10-26, about 5 minutes).
-#
-# A change here reaches the node pods only when they restart:
+# NOTE: A change here gets to the node pods only when they restart:
 #   kubectl -n democratic-csi rollout restart ds/democratic-csi-iscsi-node
 apiVersion: v1
 kind: ConfigMap

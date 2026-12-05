@@ -1,28 +1,19 @@
 # Alerts on failed logins to the road-warrior VPN (IKEv2 with EAP-MSCHAPv2 on
 # jd-router-01; LINDS-Ansible roles/router, swanctl.conf connection MOBILE).
 #
-# Where the lines come from: charon logs the IKE subsystem at level 1 (each
-# router's strongswan.d/router.conf, charon-systemd.journal.ike = 1); rsyslog
-# sends the journal to Alloy (job="syslog", appname="charon-systemd"). At
-# level 0 a failed login leaves no line at all.
+# - charon logs the IKE subsystem at level 1, and rsyslog sends the journal
+#   to Alloy (job="syslog", appname="charon-systemd").
+#   CAUTION: At level 0, a failed login leaves no line.
+# - A failed login gives the line "EAP-MS-CHAPv2 verification failed". An
+#   unknown user gives the same line as a wrong password.
+# - The failure line has no address. RouterVPNLoginFailed gives one alert for
+#   each address that started an IKE_SA in the same 10 minutes. That can
+#   include a client that connected correctly.
+# - Alertmanager sends these alerts (category="security") to discord-security,
+#   with no "resolved" message.
 #
-# What a failed login looks like (2026-11-21, a made-up user from the Linode):
-#    192.53.169.47 is initiating an IKE_SA
-#    received EAP identity 'zz-vpntest'
-#    no EAP key found for hosts 'jd-pfsense.linds.com.au' - 'zz-vpntest'
-#    EAP-MS-CHAPv2 verification failed, retry (1)
-# A known user with a wrong password gives the last line without the one
-# before it. An unknown user gets the same retry as a wrong password, so the
-# answer does not tell an outsider which user names exist.
-#
-# The failure line has no address. RouterVPNLoginFailed pairs it with the
-# "is initiating an IKE_SA" lines of the same 10 minutes: one alert for each
-# address that started an IKE_SA then, which can include a client that
-# connected normally at the same time. alertmanager-config.yaml routes these
-# alerts (category="security") to discord-security, which sends no "resolved".
-#
-# The rules sidecar in the Loki pod loads this ConfigMap (label loki_rule);
-# see platform/base/monitoring/windows-security-alerts.yaml for how the ruler is set up.
+# The rules sidecar in the Loki pod loads this ConfigMap (label loki_rule).
+# See platform/base/monitoring/windows-security-alerts.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

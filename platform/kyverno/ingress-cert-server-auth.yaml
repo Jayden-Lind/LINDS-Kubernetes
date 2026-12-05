@@ -1,38 +1,15 @@
-# Adds the "server auth" Extended Key Usage to every ingress-shim Certificate,
-# and gives it an ECDSA P-384 key.
+# Adds the "server auth" Extended Key Usage to the Certificate of each Ingress,
+# and gives it an ECDSA P-384 key. iOS and macOS refuse a server certificate
+# that has no serverAuth usage, and the CA issuer adds only what is asked for.
 #
-# cert-manager's default usages are "digital signature, key encipherment",
-# which yields a leaf with no ExtendedKeyUsage at all. Apple's TLS trust
-# rules (support.apple.com/en-us/103769) require id-kp-serverAuth on any
-# server certificate issued after 2019-07-01, so iOS/macOS clients reject
-# our linds-ca leaves even with the root installed and fully trusted. ACME
-# issuers add the EKU themselves; the CA issuer only emits what is asked for.
-#
-# ingress-shim reads cert-manager.io/usages off the Ingress when it builds
-# the Certificate, and cert-manager reissues because the last
-# CertificateRequest no longer matches the spec. The catch: ingress-shim's
-# certNeedsUpdate() never compares spec.usages, so a Certificate that
-# already exists is left alone. cert-manager.io/duration IS compared, and
-# pinning it to cert-manager's own 90-day default forces one update that
-# carries the new usages along with it. Verified on v1.21.1.
-#
-# The key: cert-manager's default is RSA 2048. ingress-shim copies
-# cert-manager.io/private-key-algorithm and -size into spec.privateKey, also
-# on a Certificate that already exists, and cert-manager then issues the
-# certificate again with a new key (verified on v1.21.3). The issuer's own
-# key is not changed by this: the leaf has an ECDSA key and the signature of
-# the CA.
-#
-# Each annotation is added only when absent, so a hand-set value on an
-# Ingress wins. mutateExisting patches Ingresses that already exist when
-# the policy lands; admission handles new ones before ingress-shim sees
-# them. The conditions are declared twice on purpose: matchConditions
-# gate admission, but the mutate-existing scan on policy create only
-# honours targetMatchConditions (verified on v1.19.0 - with matchConditions
-# alone the scan patched every Ingress in the cluster).
-#
-# CEL MutatingPolicy (policies.kyverno.io); the kyverno.io/v1 ClusterPolicy
-# form is deprecated and warned on every apply.
+# - cert-manager.io/duration is set to the default of 90 days on purpose:
+#   ingress-shim does not compare the usages, so only this change makes it
+#   update a Certificate that exists.
+# - Each annotation is added only if it is absent: a value set by hand wins.
+# - CAUTION: The conditions are in the policy two times on purpose.
+#   matchConditions is for admission, and targetMatchConditions is for the
+#   scan of the Ingresses that exist. With matchConditions only, the scan
+#   patches all Ingresses.
 ---
 apiVersion: policies.kyverno.io/v1
 kind: MutatingPolicy

@@ -1,31 +1,12 @@
-# Prometheus Pushgateway, for batch jobs that exit before they can be scraped.
+# The Prometheus Pushgateway, for jobs that end before Prometheus can scrape
+# them. Each catcrawl CronJob pushes its result here at the end of a run.
 #
-# catcrawl runs as a weekly CronJob: there is nothing listening between runs, so
-# Prometheus cannot scrape it directly. The job pushes its outcome here at the
-# end of each run and Prometheus scrapes this instead.
+# It keeps the pushed values on a small volume, so they are there after the
+# pod moves. A value is as old as the run that pushed it: the alerts read
+# run_timestamp to know how old.
 #
-# It keeps what was pushed on a small volume, since 2026-10-03. It used to be
-# deliberately stateless, on the reasoning that Prometheus holds the history,
-# that the "did it run, did it fail" alerts come from kube-state-metrics, and
-# that a missing series makes an alert go quiet rather than fire falsely.
-#
-# The last of those was the problem. On 2026-10-02 a node upgrade moved this
-# pod, and every gauge the three crawlers had pushed was gone. The crawls are
-# weekly, so the alerts that read those gauges had nothing to read until the
-# next push, five days later -- and one of them for longer than that.
-# last_success_timestamp is pushed only by a run that succeeds, so for a
-# crawler that keeps failing it never comes back, and "no successful crawl in
-# eight days" could not fire for the one crawler that had not succeeded in
-# seventeen. Going quiet is the wrong way for that to fail.
-#
-# The NoRecentSuccess alerts now also read the CronJob's own last success from
-# kube-state-metrics (alerts.yaml), so they no longer depend on this pod at all.
-# Persistence is for everything else the crawlers report: what the last run
-# saw, whether it was refused, how many categories it lost.
-#
-# A restored value is as old as the run that pushed it. That is safe because
-# the alerts already judge freshness from run_timestamp rather than from a
-# series being present.
+# NOTE: The NoRecentSuccess alerts also read the last success of the CronJob
+# from kube-state-metrics (alerts.yaml), so they do not need this pod.
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
