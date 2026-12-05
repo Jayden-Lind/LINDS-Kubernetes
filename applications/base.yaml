@@ -18,11 +18,7 @@ spec:
     namespace: argocd
   syncPolicy:
     automated:
-      # CAUTION: prune is off while the arr stack, stirling-pdf and the
-      # monitoring rules move to their own Applications. With prune on, this
-      # application deletes them, the volume claims included, before the new
-      # Application takes them. Set it to true again after the move.
-      prune: false
+      prune: true
       selfHeal: true
     syncOptions:
       - ApplyOutOfSyncOnly=true
