@@ -29,7 +29,7 @@ The versions are in code: Talos, Kubernetes and Cilium in [LINDS-Terraform](http
 | --- | --- |
 | [`applications/`](applications/) | One Argo CD `Application` for each application. The file name is the name of the `Application`. Argo CD does not read `applications/disabled/` |
 | [`apps/`](apps/) | The manifests of the workloads: Immich, Keycloak, the game servers, catcrawl and others |
-| [`platform/`](platform/) | The manifests of the cluster services: storage, certificates, secrets, DNS, the ingress with client certificates, PostgreSQL, the image updater, and [`platform/base/`](platform/base/) (the arr stack, the alerts, the Argo CD ingress) |
+| [`platform/`](platform/) | The manifests of the cluster services: storage, certificates, secrets, DNS, the ingress with client certificates, PostgreSQL, and [`platform/base/`](platform/base/) (the arr stack, the alerts, the Argo CD ingress) |
 | [`monitoring/`](monitoring/) | The dashboards, rules and exporters, one folder for each topic |
 | [`bootstrap/`](bootstrap/) | The install of Argo CD |
 | [`docs/`](docs/) | The runbooks |
@@ -73,7 +73,6 @@ flowchart LR
     cluster -->|"bootstrap/"| argo["Argo CD"]
     renovate["Renovate"] -->|pull requests| repo["This repository<br/>applications/"]
     repo -->|root app of apps| argo
-    updater["Image Updater"] -->|new image digests| argo
     argo -->|sync and self-heal| apps["Workloads"]
     vault["Vault"] -->|External Secrets| apps
 ```
@@ -81,7 +80,7 @@ flowchart LR
 * **Argo CD** manages all workloads, applications, monitoring, logging, and supporting services.
 * **Exception:** Cilium (Helm release, BGP peering and the LB IP pool) is managed from [LINDS-Terraform](https://github.com/Jayden-Lind/LINDS-Terraform/tree/main/proxmox) next to the Talos machine configs, because the CNI has to exist before Argo CD can run.
 * **Secrets** stay in Vault. External Secrets copies them into the cluster. No secret is in this repository.
-* **Updates:** [Renovate](renovate.json5) opens pull requests for charts and pinned images. Argo CD Image Updater follows the images that are tracked by digest ([platform/image-updates/](platform/image-updates/)).
+* **Updates:** [Renovate](renovate.json5) opens pull requests for charts and images. An image that follows a tag such as `latest` has the digest of the tag in git. When the tag moves, Renovate merges the new digest by itself after the checks pass.
 
 ## How traffic reaches a service
 

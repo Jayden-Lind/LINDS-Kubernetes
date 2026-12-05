@@ -18,10 +18,6 @@ spec:
   # as current as that image's publisher - see apps/valheim/statefulset.yaml. The
   # replacement image updates the game itself from Steam, so there is nothing
   # left for a chart to parameterise.
-  #
-  # As a single spec.source this app is also out of the way of the
-  # argocd-image-updater write-back collision described in applications/
-  # root.yaml, which only bites multi-source apps.
   source:
     repoURL: "https://github.com/Jayden-Lind/LINDS-Kubernetes"
     targetRevision: HEAD

@@ -3,11 +3,9 @@ kind: Application
 metadata:
   name: minecraft
   namespace: argocd
-  # Back from applications/disabled/ on 2026-11-16, rebuilt on the apps/valheim/
-  # pattern: plain manifests, a zfs-iscsi world volume, a pinned image that
-  # Renovate bumps. The old ImageUpdater (platform/image-updates/disabled/) is gone
-  # rather than moved back: it followed `latest` by digest, and a game server
-  # should only change when someone merges a bump - see
+  # Plain manifests, a zfs-iscsi world volume, and an image with a version tag.
+  # Renovate opens a pull request for a new version and does not merge it: a
+  # game server changes only when a person merges. See
   # apps/minecraft/statefulset.yaml.
 spec:
   project: default
