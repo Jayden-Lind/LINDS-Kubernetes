@@ -7,27 +7,17 @@ metadata:
     release: monitoring-kube-prometheus-stack
 spec:
   groups:
-    # These rules and the ones kube-prometheus-stack ships do not repeat each
-    # other. Until 2026-10-04 many did, so a node reboot or a sealed Vault
-    # arrived as pairs of notifications. For each pair one side was kept:
+    # These rules and the rules of kube-prometheus-stack do not repeat each
+    # other:
+    # - The chart has the rules for crash loops, pods that are not ready and
+    #   controllers with too few replicas.
+    # - This file has the rules for nodes, volumes and scrape targets. The
+    #   chart's version of each is off in
+    #   applications/monitoring-kube-prometheus-stack.yaml (defaultRules.disabled).
+    # - Node pressure is in both. Alertmanager holds back the chart's
+    #   KubeNodePressure (alertmanager-config.yaml).
     #
-    # - The chart's rule, where it is the better one. Crash loops, pods not
-    #   ready and Deployments, StatefulSets and DaemonSets short of replicas
-    #   are KubePodCrashLooping, KubePodNotReady, Kube*ReplicasMismatch and
-    #   KubeDaemonSetRolloutStuck, and a failed Alertmanager reload is
-    #   AlertmanagerFailedReload. The copies that were here fired after 5
-    #   minutes instead of 15 and did not wait out a rollout, so what they
-    #   added was mostly controllers restarting after an API server blip. The
-    #   two for pods also left out kube-system, and the one for Deployments
-    #   read a metric that does not exist and never fired.
-    # - The rule here, where it says more or says it sooner: nodes, volumes and
-    #   scrape targets, below. The chart's version of each is switched off in
-    #   applications/monitoring-kube-prometheus-stack.yaml (defaultRules.disabled), which lists
-    #   them against the rule here that stands in.
-    # - Node pressure is the exception. Both stay on, and Alertmanager holds
-    #   the chart's KubeNodePressure back (alertmanager-config.yaml).
-    #
-    # Before adding a generic rule, check the chart does not already have it:
+    # Before you add a general rule, make sure that the chart does not have it:
     # kubectl get prometheusrules -n monitoring
     - name: kubernetes.nodes
       rules:
@@ -262,16 +252,12 @@ spec:
 
     - name: postgresql
       rules:
-        # Until 2026-11-28 the three rules below read cnpg_pg_up,
-        # cnpg_pg_settings_value and cnpg_pg_stat_replication_pg_wal_lsn_diff.
-        # CloudNativePG exports none of those, so the rules never fired. The
-        # names below are the ones the instances export
+        # The metric names are the ones that the instances export
         # (tests/alerts-postgres-eso.test.yaml).
         #
         # cnpg_collector_up is 0 when the exporter in the instance pod cannot
-        # query PostgreSQL. When no instance pod runs at all, the series is
-        # gone, not 0: the absent() branch is for that. 5 minutes, because an
-        # instance reads 0 for a scrape or two while it starts.
+        # query PostgreSQL. When no instance pod runs, the series is gone: the
+        # absent() part is for that.
         - alert: PostgreSQLDown
           expr: >
             cnpg_collector_up == 0
@@ -331,24 +317,12 @@ spec:
             summary: "PostgreSQL {{ $labels.cluster }} has not archived WAL in 36h"
             description: "No WAL segment has been archived for over 36 hours on {{ $labels.pod }}. The nightly base backup forces a segment switch, so this indicates backups or archiving have silently stopped."
 
-        # A failed nightly base backup.
+        # A failed nightly base backup. It fires while the time of the last
+        # failure is less than one day old.
         #
-        # The obvious rule — the last failure newer than the last success — cannot
-        # work here. Backups go through the barman-cloud plugin (method: plugin),
-        # and with it CloudNativePG never records a successful backup:
-        # cnpg_collector_last_available_backup_timestamp and
-        # cnpg_collector_first_recoverability_point both read 0, so any comparison
-        # against them would fire forever. The failure timestamp is kept, and it
-        # still holds the failure of 2026-09-06, which went unnoticed because WAL
-        # kept archiving and neither archiving rule above had anything to say.
-        # So this fires while that timestamp is less than a day old.
-        #
-        # Its age, not whether it moved. Until 2026-10-04 this was
-        # changes(...[1d]) > 0, which fired on every switchover and never on a
-        # failed backup: only the primary reports the timestamp and a replica
-        # reports 0, so two pods trading roles is two series changing value.
-        # That was 2026-09-24, 09-30 and 10-02, for a day each. max by () reads
-        # the primary's value whichever pod that is.
+        # NOTE: With the barman-cloud plugin, CloudNativePG records no successful
+        # backup, so a rule cannot compare the failure with the last success.
+        # max by () reads the value of the primary: a replica reports 0.
         - alert: PostgreSQLBaseBackupFailed
           expr: time() - max by (namespace, job) (cnpg_collector_last_failed_backup_timestamp) < 86400
           labels:
@@ -393,16 +367,11 @@ spec:
 
     - name: external-secrets
       rules:
-        # Until 2026-11-28 this rule filtered on the label type="Ready". The
-        # operator's label is condition, so the rule never fired. The
-        # ExternalSecret's own namespace is exported_namespace (namespace is
-        # the operator's). max by: one series, not one for each operator pod
-        # that has reported it.
+        # The label of the operator is condition, and the namespace of the
+        # ExternalSecret is exported_namespace.
         #
-        # The operator writes this metric only for an ExternalSecret it has
-        # reconciled since it started. Those with refreshPolicy OnChange are
-        # reconciled when they change, so most have no series. One that fails
-        # has been reconciled, and so has one.
+        # NOTE: The operator writes this metric only for an ExternalSecret that
+        # it reconciled since it started. One that fails has a series.
         - alert: ExternalSecretSyncError
           expr: >
             max by (exported_namespace, name)
@@ -484,17 +453,9 @@ spec:
             description: "Last successful crawl was {{ $value | humanizeDuration }} ago. The job may be running and failing each time."
 
         - alert: CatcrawlNoRecentSuccess
-          # The same alert, from the other side. catcrawl_last_success_timestamp_seconds is pushed
-          # only by a run that succeeds, so when the Pushgateway has lost it --
-          # as it did on 2026-10-02 -- it does not come back until the crawl
-          # succeeds again, and the rule above cannot fire for exactly the
-          # crawler that keeps failing. The CronJob's own record of its last
-          # successful Job is held by the API server and survives all of that.
-          #
-          # Only while the pushed gauge is absent, so the two never fire
-          # together, and the rule above stays the one that normally speaks:
-          # it is the crawler's own account of success, which for a crawler
-          # that exits zero past failed categories is the stricter of the two.
+          # The same alert from the last successful Job of the CronJob, which the
+          # API server keeps. It fires only while the pushed gauge is absent, so the
+          # two do not fire together.
           expr: >-
             (time() - kube_cronjob_status_last_successful_time{namespace="default", cronjob="catcrawl-scheduler"} > 691200)
             unless on() catcrawl_last_success_timestamp_seconds{job="catcrawl"}
@@ -523,17 +484,10 @@ spec:
             description: "The crawl exited successfully but {{ $value }} categories failed, so those products were not refreshed. Check the job logs for the per-category errors."
 
         - alert: CatcrawlProductsDropped
-          # Self-calibrating against the crawl's own history, so it needs no
-          # hand-tuned product count. Cannot fire on first deploy: with a single
-          # sample the series is compared against itself.
-          # The Pushgateway never expires a value: it re-serves the last push
-          # to every scrape until the next crawl overwrites it. Because the
-          # crawl is weekly, one bad run would otherwise hold this alert up
-          # for seven days — and a run killed by activeDeadlineSeconds pushes
-          # a partial product count on its way out, which is exactly the
-          # shape that trips the threshold. The freshness gate limits the
-          # alert to the day after a crawl actually finished, so it fires
-          # loudly once and then falls quiet instead of repeating all week.
+          # Compares the count with the history of the crawl, so it needs no
+          # fixed number.
+          # The Pushgateway serves the last push until the next crawl. The gate
+          # on a fresh push limits the alert to the day after a crawl.
           expr: >-
             catcrawl_products_seen{job="catcrawl"}
             < 0.5 * max_over_time(catcrawl_products_seen{job="catcrawl"}[60d])
@@ -546,14 +500,9 @@ spec:
             description: "Last crawl saw {{ $value }} products, less than half its 60-day peak. The upstream API may have changed, or a category may be returning nothing."
 
         - alert: CatcrawlMetricsMissing
-          # The Pushgateway keeps what was pushed on a volume since 2026-10-03,
-          # so a restart no longer drops these series; this is the backstop for
-          # the day that volume is lost or was never written. Without it the
-          # crawl alerts would go quiet rather than fire, which is the more
-          # dangerous failure: silence that looks like health.
-          # Gated to Wednesdays (UTC, matching the 0 2 * * 3 schedule): missing
-          # metrics only matter on the day the crawl is due, so a mid-week
-          # Pushgateway restart stays quiet until then.
+          # Fires if the Pushgateway has no series of the crawl. Without it, the
+          # crawl alerts would go quiet.
+          # Only on Wednesdays (UTC), the day of the crawl (0 2 * * 3).
           expr: absent(catcrawl_run_timestamp_seconds{job="catcrawl"}) and on() (day_of_week() == 3)
           # Long enough to cover a deploy: these series do not exist until the
           # first crawl pushes them, so this fires once after initial rollout and
@@ -576,25 +525,13 @@ spec:
     - name: catcrawl-coles
       rules:
         - alert: ColesCrawlBlocked
-          # Coles refusing the crawler outright. Since 2026-09-25 the crawler
-          # stops after three pages in a row fail in the browser and reports it
-          # as catcrawl_coles_run_blocked. It is one fact, and without this the
-          # rest of this group reports it as many: the Job failed (per Job, for
-          # 48h, alongside the stock KubeJobFailed), the products dropped, the
-          # run was partial, nothing has succeeded, and ArgoCD calls the
-          # catcrawl app degraded because the CronJob's last run failed -- nine
-          # alerts on 2026-09-26, in seven Discord notifications every four
-          # hours. Alertmanager holds those back while this fires, and sends
-          # this one once, as it does every alert since 2026-11-26
-          # (platform/base/monitoring/alertmanager-config.yaml). ArgoCD's are the
-          # exception: they no longer fire for the catcrawl app at all (see
-          # ArgoCDAppDegraded).
+          # Coles refuses the crawler: three pages in a row failed in the browser
+          # (catcrawl_coles_run_blocked). Alertmanager holds back the other alerts
+          # of this group while this one fires
+          # (platform/base/monitoring/alertmanager-config.yaml).
           #
-          # Only for six days after the run that reported it. The gauge stays at
-          # 1 until another run pushes over it, and a run that fails for another
-          # reason before capturing anything pushes nothing. Without the limit a
-          # later, unrelated failure -- the database down on the next Wednesday,
-          # say -- would be held back behind a block that may have lifted.
+          # Only for six days after the run that reported it: the gauge stays at 1
+          # until a later run pushes again.
           expr: >-
             catcrawl_coles_run_blocked{job="catcrawl_coles"} == 1
             and on(store) (time() - catcrawl_coles_run_timestamp_seconds{job="catcrawl_coles"} < 518400)
@@ -606,23 +543,12 @@ spec:
             description: "The last Coles crawl stopped because pages kept failing in the browser, which is what the site's block pages do (\"Pardon Our Interruption\", or \"Request unsuccessful. Incapsula incident ID\"). Nothing in the cluster needs fixing; the weekly run tries again and resumes by itself once Coles stops refusing it. While this fires, the other Coles crawl alerts and KubeJobFailed for the Coles Jobs are held back. The run's log has what the site showed in shown_title, shown_url and shown_text."
 
         - alert: ColesCrawlWrongStore
-          # Prices are per store, and a store that does not switch fails
-          # silently: the pages are good pages for somewhere else. From
-          # 2026-09-27 to 2026-09-30 that put Sydney CBD's prices under Broken
-          # Hill, Melbourne CBD and Mildura. This reads the two gauges the
-          # crawler now pushes about it.
-          #
-          # stores_wrong_store is a store refused, with nothing written for it:
-          # its whole listing repeated an earlier store's, or one of its pages
-          # named another store. The run fails as well, so ColesCrawlJobFailed
-          # fires beside this; this is the one that says why. It cannot happen
-          # while the regional stores are off (apps/catcrawl/catcrawl-col-cron.yaml)
-          # and is here for the day they are turned back on.
-          #
-          # pages_naming_another_store can happen at the home store too, and
-          # there the pages are still recorded, because what the site means by
-          # the store it names has been seen on one page. So that half of this
-          # is the only notice there would be.
+          # Prices are for a store. If the site does not change the store, the
+          # pages are good pages of a different store.
+          # stores_wrong_store: a store was refused and nothing was written for it.
+          # The run fails also, so ColesCrawlJobFailed fires.
+          # pages_naming_another_store: a page named a different store. At the home
+          # store the pages are still recorded, so this is the only sign.
           expr: >-
             (
               catcrawl_coles_stores_wrong_store{job="catcrawl_coles"} > 0
@@ -667,17 +593,9 @@ spec:
             description: "Last successful crawl was {{ $value | humanizeDuration }} ago. The job may be running and failing each time."
 
         - alert: ColesCrawlNoRecentSuccess
-          # The same alert, from the other side. catcrawl_coles_last_success_timestamp_seconds is pushed
-          # only by a run that succeeds, so when the Pushgateway has lost it --
-          # as it did on 2026-10-02 -- it does not come back until the crawl
-          # succeeds again, and the rule above cannot fire for exactly the
-          # crawler that keeps failing. The CronJob's own record of its last
-          # successful Job is held by the API server and survives all of that.
-          #
-          # Only while the pushed gauge is absent, so the two never fire
-          # together, and the rule above stays the one that normally speaks:
-          # it is the crawler's own account of success, which for a crawler
-          # that exits zero past failed categories is the stricter of the two.
+          # The same alert from the last successful Job of the CronJob, which the
+          # API server keeps. It fires only while the pushed gauge is absent, so the
+          # two do not fire together.
           expr: >-
             (time() - kube_cronjob_status_last_successful_time{namespace="default", cronjob="catcrawl-col-scheduler"} > 691200)
             unless on() catcrawl_coles_last_success_timestamp_seconds{job="catcrawl_coles"}
@@ -689,17 +607,9 @@ spec:
             description: "The catcrawl-col-scheduler CronJob last had a successful Job {{ $value | humanizeDuration }} ago, and the crawler's own last-success metric is missing from the Pushgateway. The job may be running and failing each time."
 
         - alert: ColesCrawlPartialFailure
-          # Categories still failing when the run ended. The crawl carries on
-          # past a failed category and, since 2026-10-04, goes back for it
-          # twice at the end of its store (catcrawl_coles_categories_retried
-          # counts the ones gone back for), so this is what was left after
-          # that. The run exits non-zero as well, so ColesCrawlJobFailed fires
-          # beside this. That one says the Job failed; this one says the rest
-          # of the catalogue was captured, and how much was not.
-          # Gated on push freshness for the reason spelled out under
-          # CatcrawlProductsDropped: the Pushgateway re-serves the last push
-          # to every scrape forever, so an ungated rule reading a weekly
-          # crawl's gauge stays firing until the next crawl overwrites it.
+          # The categories that still failed at the end of the run, after two more
+          # tries. The run fails also, so ColesCrawlJobFailed fires.
+          # The gate on a fresh push is as in CatcrawlProductsDropped.
           expr: >-
             catcrawl_coles_category_errors{job="catcrawl_coles"} > 0
             and (time() - catcrawl_coles_run_timestamp_seconds{job="catcrawl_coles"} < 86400)
@@ -730,14 +640,9 @@ spec:
             description: "Last crawl saw {{ $value }} products, less than half its 60-day peak. The site's markup may have changed, or categories may be returning challenge pages instead of products."
 
         - alert: ColesCrawlPriceParseDegraded
-          # The alarm for silent schema drift. If Coles renames its price field,
-          # decoding still succeeds and every product is stored with no price —
-          # a crawl that reports total success while destroying the data.
-          # Nothing else in the run would notice.
-          # Gated on push freshness for the reason spelled out under
-          # CatcrawlProductsDropped: the Pushgateway re-serves the last push
-          # to every scrape forever, so an ungated rule reading a weekly
-          # crawl's gauge stays firing until the next crawl overwrites it.
+          # If Coles renames its price field, each product is stored with no price
+          # and the crawl reports success. Only this alert shows it.
+          # The gate on a fresh push is as in CatcrawlProductsDropped.
           expr: >-
             catcrawl_coles_products_missing_price{job="catcrawl_coles"}
             / clamp_min(catcrawl_coles_products_seen{job="catcrawl_coles"}, 1) > 0.05
@@ -769,17 +674,10 @@ spec:
             description: "Imperva is challenging a large share of requests. The persisted Chrome profile may have lost its session, or the crawl rate may need slowing via CRAWL_MIN_DELAY_MS/CRAWL_MAX_DELAY_MS."
 
         - alert: ColesCrawlMetricsMissing
-          # The Pushgateway keeps what was pushed on a volume since 2026-10-03,
-          # so a restart no longer drops these series; this is the backstop for
-          # the day that volume is lost or was never written. Without it the
-          # crawl alerts would go quiet rather than fire, which is the more
-          # dangerous failure: silence that looks like health.
-          # Gated to Thursdays (UTC), the day after the 0 5 * * 3 crawl: missing
-          # metrics only matter once the crawl should have pushed them, so a
-          # mid-week Pushgateway restart stays quiet until then. The crawl pushes
-          # when it ends, and it may run until 06:00 UTC on Thursday (Job
-          # activeDeadlineSeconds 90000 from a 05:00 start), so a Wednesday gate
-          # would fire during a slow run that has yet to report.
+          # Fires if the Pushgateway has no series of the crawl. Without it, the
+          # crawl alerts would go quiet.
+          # Only on Thursdays (UTC): the crawl starts on Wednesday at 05:00 and can
+          # run until 06:00 on Thursday.
           expr: absent(catcrawl_coles_run_timestamp_seconds{job="catcrawl_coles"}) and on() (day_of_week() == 4)
           # Long enough to cover a deploy: these series do not exist until the
           # first crawl pushes them, so this fires once after initial rollout and
@@ -831,17 +729,9 @@ spec:
             description: "Last successful Aldi crawl was {{ $value | humanizeDuration }} ago. The job may be running and failing each time."
 
         - alert: AldiCrawlNoRecentSuccess
-          # The same alert, from the other side. catcrawl_aldi_last_success_timestamp_seconds is pushed
-          # only by a run that succeeds, so when the Pushgateway has lost it --
-          # as it did on 2026-10-02 -- it does not come back until the crawl
-          # succeeds again, and the rule above cannot fire for exactly the
-          # crawler that keeps failing. The CronJob's own record of its last
-          # successful Job is held by the API server and survives all of that.
-          #
-          # Only while the pushed gauge is absent, so the two never fire
-          # together, and the rule above stays the one that normally speaks:
-          # it is the crawler's own account of success, which for a crawler
-          # that exits zero past failed categories is the stricter of the two.
+          # The same alert from the last successful Job of the CronJob, which the
+          # API server keeps. It fires only while the pushed gauge is absent, so the
+          # two do not fire together.
           expr: >-
             (time() - kube_cronjob_status_last_successful_time{namespace="default", cronjob="catcrawl-aldi-scheduler"} > 691200)
             unless on() catcrawl_aldi_last_success_timestamp_seconds{job="catcrawl_aldi"}
@@ -960,20 +850,12 @@ spec:
             summary: "catcrawl-viewer is serving {{ $labels.retailer }} prices {{ $value | humanizeDuration }} old"
             description: "No {{ $labels.retailer }} product has been seen by a crawl in over 9 days. Cross-check that retailer's own NoRecentSuccess alert: if it is quiet, the crawl is running but writing nothing."
 
-    # The weekly VACUUM (ANALYZE) over the three crawler databases
-    # (apps/catcrawl/catcrawl-vacuum-cron.yaml).
+    # The weekly VACUUM (ANALYZE) of the three crawler databases
+    # (apps/catcrawl/catcrawl-vacuum-cron.yaml). A group of its own: two groups
+    # in a file cannot have the same name.
     #
-    # Its own group, because `catcrawl`, `catcrawl-coles`, `catcrawl-aldi` and
-    # `catcrawl-viewer` all already exist above and Prometheus rejects the
-    # whole file if two groups in it share a name.
-    #
-    # Both rules read kube-state-metrics only. That is not a stylistic choice:
-    # this job is psql, not one of the Go crawlers, so it pushes nothing to the
-    # Pushgateway and there is no catcrawl_vacuum_* series to join against.
-    # Nothing here uses `and` across two metric families, and nothing reaches
-    # for a __name__ regex spanning the crawlers' prefixes — vector matching
-    # compares __name__ along with every other label, so such a rule would
-    # silently never fire.
+    # NOTE: The job is psql, so it pushes nothing to the Pushgateway. Both
+    # rules read kube-state-metrics only.
     - name: catcrawl-maintenance
       rules:
         - alert: CatcrawlVacuumJobFailed
