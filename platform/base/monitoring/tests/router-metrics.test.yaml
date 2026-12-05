@@ -124,6 +124,9 @@ tests:
   - name: a cluster peer that FRR forgot fires; the static peer is quiet while the tunnel is down
     interval: 1m
     input_series:
+      # A cluster peer counts only while Prometheus can scrape the router.
+      - series: 'up{job="router-node", instance="jd-router-01"}'
+        values: '1x40'
       - series: 'router_bgp_peer_up{job="router-node", instance="jd-router-01", peer="10.0.53.200", kind="cluster"}'
         values: '1x40'
       # The session ends at 11m and FRR deletes the dynamic peer: no samples.
@@ -462,6 +465,9 @@ tests:
       # keeps it for 24 h).
       - series: 'loki_process_custom_suricata_eve_lines_total{hostname="jd-router-01", job="integrations/alloy"}'
         values: '0+50x20 1000x40'
+      # The other router sends lines all the time.
+      - series: 'loki_process_custom_suricata_eve_lines_total{hostname="linds-router-01", job="integrations/alloy"}'
+        values: '0+50x60'
     alert_rule_test:
       - eval_time: 20m
         alertname: RouterSuricataNoLogs
@@ -481,6 +487,9 @@ tests:
     input_series:
       - series: 'loki_process_custom_suricata_eve_lines_total{hostname="jd-router-01", job="integrations/alloy"}'
         values: '0+50x20 _x80'
+      # The other router sends lines all the time.
+      - series: 'loki_process_custom_suricata_eve_lines_total{hostname="linds-router-01", job="integrations/alloy"}'
+        values: '0+50x100'
     alert_rule_test:
       - eval_time: 60m
         alertname: RouterSuricataNoLogs
