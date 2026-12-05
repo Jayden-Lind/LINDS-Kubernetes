@@ -43,24 +43,16 @@ metadata:
     release: monitoring-kube-prometheus-stack
 spec:
   groups:
-    # Three things hold for every rule in this file.
+    # Three things are true for each rule in this file:
+    # - keep_firing_for: a scrape that fails makes each series of the target
+    #   stale. Without it, the alert would resolve and fire again.
+    # - No long `for`: a gap also resets a pending alert. If a condition must
+    #   last, the expression has a range (min_over_time).
+    # - A counter is compared with its value one day before, not with zero: some
+    #   drives have old damage that is stable.
     #
-    # - keep_firing_for. A scrape that fails marks every series of that target
-    #   stale on the spot, so for one evaluation the condition looks gone. To
-    #   the far site that happens several times a day, and to either host
-    #   whenever it reboots. Without this each one would arrive as RESOLVED
-    #   followed by FIRING for a pool that had been degraded throughout.
-    # - No long "for". A gap also resets a pending alert, so a rule that waited
-    #   hours could wait for ever. Where a condition has to have lasted, the
-    #   expression says so itself with a range (min_over_time and the like),
-    #   which a gap does not interrupt.
-    # - Counters are compared with their own value a day earlier, not with
-    #   zero. Several drives carry old damage that is known and stable (one SSD
-    #   has replaced 1,231 sectors; another reported 7,734 unreadable ones), and
-    #   an alert that never clears teaches nothing. What matters is one more.
-    #
-    # The summary is the only annotation Discord shows, so it names the host
-    # and the object. The description says what to do.
+    # Discord shows only the summary, so it names the host and the object. The
+    # description says what to do.
     - name: storage-health.exporter
       rules:
         # A host that does not answer at all is PrometheusTargetDown, in

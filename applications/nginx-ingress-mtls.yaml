@@ -20,26 +20,17 @@ spec:
         valuesObject:
           controller:
             kind: deployment
-            # Two replicas per site, each on its own node. The Service is
-            # externalTrafficPolicy Local, so only a node with a replica
-            # announces 172.16.1.12, and each router prefers its own site's
-            # nodes (a shorter AS path than the route from the other site).
+            # Two replicas for each site, each on its own node. The Service has
+            # externalTrafficPolicy Local, so only a node with a replica announces
+            # 172.16.1.12.
             #
-            # Public 443 comes in at JD, and only a JD replica can answer it:
-            # a LINDS replica's reply leaves by LINDS's own default route, and
-            # the LINDS router drops a private source address at its WAN. On
-            # 2026-11-06 the 2.8.1 rollout put both replicas (there were two,
-            # with no spread) on the linds workers: from 21:48 every public
-            # connection timed out, until this change. So JD keeps two
-            # replicas, one survives a node drain or reboot there, and a
-            # rollout adds a new pod before it takes an old one away.
+            # WARNING: Public 443 comes in at JD, and only a JD replica can answer it.
+            # Keep two replicas at JD.
             #
-            # The site spread is hard (DoNotSchedule). Tainted nodes (not
-            # ready, cordoned) do not count, so with a site down every replica
-            # runs at the other one; the kube-descheduler profile
-            # ingress-site-spread moves them back when the site returns.
-            # pod-template-hash: a rollout's new pods are spread among
-            # themselves, not against the old ReplicaSet's.
+            # The site spread is hard (DoNotSchedule). Tainted nodes do not count, so
+            # with a site down all replicas run at the other site. The kube-descheduler
+            # profile ingress-site-spread moves them back.
+            # pod-template-hash: the new pods of a rollout are spread among themselves.
             replicaCount: 4
             strategy:
               type: RollingUpdate

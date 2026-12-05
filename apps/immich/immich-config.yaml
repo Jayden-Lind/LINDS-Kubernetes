@@ -1,19 +1,13 @@
-# Immich server configuration, rendered declaratively instead of clicked into
-# the admin UI. Setting IMMICH_CONFIG_FILE makes Immich ignore its database
-# config and the UI read-only, so this file must carry every non-default
-# setting - the values below were exported from the running instance's
-# system_metadata table so nothing is lost.
+# The configuration of the Immich server. With IMMICH_CONFIG_FILE, Immich
+# ignores the configuration in its database and the UI cannot change it, so
+# this file must have each setting that is not the default.
 #
-# The "job" concurrency values apply to EACH immich-microservices replica
-# (immich.yaml), so the total is the value times the number of replicas.
-# thumbnailGeneration and videoConversion are low because a replica has a
-# 5Gi memory limit. Measured 2026-11-13 with full-size WebP on 14-24 MP RAW:
-# at 3 thumbnail jobs a replica held 2.5-3.8 GB most of the time, but peaks
-# passed 5 GB and the kernel killed each replica about every 7 minutes.
+# NOTE: The "job" concurrency values are for EACH immich-microservices
+# replica (immich.yaml). thumbnailGeneration and videoConversion are low
+# because a replica has a memory limit of 5Gi.
 #
-# The client secret is NOT here: an initContainer substitutes
-# __OAUTH_CLIENT_SECRET__ from the immich-oidc secret at pod start, so this
-# repository (which is public) never contains it.
+# The client secret is not here: an initContainer puts it in place of
+# __OAUTH_CLIENT_SECRET__ when the pod starts.
 apiVersion: v1
 kind: ConfigMap
 metadata:

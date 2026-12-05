@@ -592,21 +592,12 @@ spec:
             requests:
               cpu: 500m
               memory: 2Gi
-            # On 2026-11-13 one pod with ten thumbnail jobs on 24 MP RAW
-            # files grew past 8 GB in 13 minutes. The kubelet evicted it for
-            # node memory pressure, three times, on three nodes. With a
-            # limit the kernel stops this container only, before the node
-            # is short.
-            #
-            # 5Gi, and not more. A layered 16-bit TIFF or PSD goes through
-            # ImageMagick, which loads every layer: two 1.6 GB TIFFs (7
-            # layers of 24 MP) need more than 8 GiB for one decode. 8Gi was
-            # tried on 2026-11-15: one worker was still OOM-killed, and the
-            # other took its node (16 GB, with the PostgreSQL primary) into
-            # memory pressure at 5.3 GB and was evicted. A file that large
-            # must fail in its own container. Exclude such files from the
-            # library; ImageMagick's own limits (MAGICK_MEMORY_LIMIT) were
-            # tested and do not contain it.
+            # A memory limit, so that the kernel stops this container before the node is
+            # short of memory.
+            # CAUTION: 5Gi, and not more. A very large layered TIFF or PSD needs more
+            # than 8 GiB for one decode, and with 8Gi a worker took its node into memory
+            # pressure. Such a file must fail in its own container: exclude it from the
+            # library.
             limits:
               memory: 5Gi
           name: main
