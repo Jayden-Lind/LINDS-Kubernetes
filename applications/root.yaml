@@ -31,6 +31,14 @@ spec:
   #
   # CAUTION: Do not add a kustomize block to an Application in applications/.
   # The second expression hides it from the root, so Argo CD never applies it.
+  #
+  # WARNING: These lines do not help when the manifest of an Application
+  # changes. spec.sources is a list, so Argo CD replaces it as a whole, and
+  # the digest goes. The pods of immich and plex-jd then restart on the image
+  # that git names, and again when the image updater writes the digest back.
+  # Before such a change, save the Application
+  # (kubectl -n argocd get application <name> -o json). After the sync, put
+  # the saved kustomize or helm.parameters value back.
   ignoreDifferences:
     - group: argoproj.io
       kind: Application
