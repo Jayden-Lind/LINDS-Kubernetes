@@ -1,6 +1,6 @@
 """Generate the DNS blocking Grafana dashboard (dns-blocking-dashboard.yaml).
 
-    python3 platform/base/monitoring/dns-blocking-dashboard.py > platform/base/monitoring/dns-blocking-dashboard.yaml
+    python3 monitoring/core/dns-blocking-dashboard.py > monitoring/core/dns-blocking-dashboard.yaml
 
 Edit this file, not dns-blocking-dashboard.yaml.
 
@@ -257,7 +257,7 @@ HEADER = """---
 # grafana_dashboard).
 #
 # GENERATED. Edit dns-blocking-dashboard.py and make this file again:
-#   python3 platform/base/monitoring/dns-blocking-dashboard.py > platform/base/monitoring/dns-blocking-dashboard.yaml
+#   python3 monitoring/core/dns-blocking-dashboard.py > monitoring/core/dns-blocking-dashboard.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:

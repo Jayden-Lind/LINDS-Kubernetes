@@ -1,6 +1,6 @@
 # Alerts on the hardware: the two hosts' BMCs, their Proxmox APIs, and the
 # LINDS NAS, switch and router. They go to Discord through
-# platform/base/monitoring/alertmanager-config.yaml: Storage* by the daily storage
+# monitoring/core/alertmanager-config.yaml: Storage* by the daily storage
 # route, the three notices (HardwareEventLogged, HardwareHostRestarted,
 # ProxmoxGuestStopped) without a "resolved" message, everything else by the
 # default route. While the tunnel to LINDS is down, the site="linds" ones are

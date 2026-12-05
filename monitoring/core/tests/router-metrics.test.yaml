@@ -2,9 +2,9 @@
 # the kustomization.
 #
 #   yq 'select(.kind == "PrometheusRule") | .spec | del(.groups[].rules[].annotations.description)' \
-#     platform/base/monitoring/router-metrics.yaml > /tmp/router-metrics.rules.yaml
+#     monitoring/core/router-metrics.yaml > /tmp/router-metrics.rules.yaml
 #   promtool check rules /tmp/router-metrics.rules.yaml
-#   promtool test rules platform/base/monitoring/tests/router-metrics.test.yaml
+#   promtool test rules monitoring/core/tests/router-metrics.test.yaml
 #
 # Time starts at zero in each test, so timestamps below are small numbers.
 rule_files:

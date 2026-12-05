@@ -89,7 +89,7 @@ kubectl get --raw "/api/v1/namespaces/postgresql-linds/pods/linds-postgres-1:918
 
 `seconds_since_last_archival` should be seconds-to-minutes, not hours. The
 `PostgreSQLWALArchivingFailing` / `PostgreSQLWALArchivingStale` alerts in
-`platform/base/monitoring/alerts.yaml` cover the ongoing case; this is the point check.
+`monitoring/core/alerts.yaml` cover the ongoing case; this is the point check.
 
 Finally, look in the bucket, which is the only real source of truth — the
 `Backup` objects are Kubernetes objects and can be gone while the data is fine,
@@ -112,7 +112,7 @@ du -sh /mnt/NAS/s3/buckets/postgresql-backup/linds-postgres-restored-4/base/*
 ls /mnt/NAS/s3/buckets/postgresql-backup/linds-postgres-restored-4/wals/*/ | tail
 ```
 
-Expect one `platform/base/` entry per retained nightly backup, each a non-trivial size,
+Expect one `base/` entry per retained nightly backup, each a non-trivial size,
 and `wals/` continuing past the newest backup's `endWal`. Ignore the stale
 prefixes from the old serverName bumps (`linds-postgres`,
 `linds-postgres-new`, `linds-postgres-restored-3`) — see the housekeeping

@@ -143,7 +143,7 @@ guessed from the path:
 - `IngressMTLSPassedWithoutCertificate`: cannot be measured, because the old
   format had no certificate result. It must never fire.
 
-`NginxHighErrorRate` (platform/base/monitoring/alerts.yaml) reads the controllers'
+`NginxHighErrorRate` (monitoring/core/alerts.yaml) reads the controllers'
 latency histogram: only requests that reached a pod, 5% over 5 minutes, no
 floor. It does not see a site with no ready pod. In the 14 days that
 Prometheus keeps, it fired 5 times, all for Vault, each for 0 to 8 minutes.

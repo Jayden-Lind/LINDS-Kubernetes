@@ -21,11 +21,11 @@ This replaced Zabbix on 2026-10-24.
 Not here, because other jobs already do it:
 
 - Disks, ZFS pools, the PERC and the LVM thin pools of both hosts:
-  `platform/base/monitoring/proxmox-storage-health.yaml` (LINDS-Ansible role
+  `monitoring/core/proxmox-storage-health.yaml` (LINDS-Ansible role
   `storage_health`). Its job and alerts stay there; the dashboard's Storage
   row reads them. The row's status tiles show the storage alerts that are
   firing, so they agree with Discord.
-- jd-router-01 and linds-router-01: `platform/base/monitoring/router-metrics.yaml`.
+- jd-router-01 and linds-router-01: `monitoring/core/router-metrics.yaml`.
 - The Talos nodes: kube-prometheus-stack.
 
 ## Files
@@ -57,9 +57,9 @@ Not here, because other jobs already do it:
 | `NetworkInterfaceErrors` | warning | An Ethernet interface has more than 100 damaged frames in an hour. |
 
 A device that does not answer is `PrometheusTargetDown`
-(`platform/base/monitoring/alerts.yaml`).
+(`monitoring/core/alerts.yaml`).
 
-`platform/base/monitoring/alertmanager-config.yaml` routes them:
+`monitoring/core/alertmanager-config.yaml` routes them:
 
 - The three notices go to the `discord-notices` receiver. It sends no
   "resolved" message, because a notice clears by itself.

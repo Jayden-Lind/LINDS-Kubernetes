@@ -1,0 +1,21 @@
+resources:
+  # Where the alerts go, and the alerts that belong to no other folder.
+  - alertmanager-config.yaml
+  - external-secret.yaml
+  - alerts.yaml
+  - pushgateway.yaml
+
+  # The routers, the network and the storage of the Proxmox hosts.
+  - router-metrics.yaml
+  - router-dashboard.yaml
+  - suricata-dashboard.yaml
+  - dns-blocking-dashboard.yaml
+  - network-devices-dashboard.yaml
+  - router-vpn-alerts.yaml
+  - proxmox-storage-health.yaml
+
+  # The logs in Loki.
+  - logs-kubernetes-dashboard.yaml
+  - logs-syslog-dashboard.yaml
+  - logs-windows-dashboard.yaml
+  - windows-security-alerts.yaml

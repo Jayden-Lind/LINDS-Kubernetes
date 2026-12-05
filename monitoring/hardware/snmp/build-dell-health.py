@@ -9,7 +9,7 @@ only, and adds each component's name as a label. That is 80 series in about
 
 Left out on purpose: the RAID controller, its battery, and the physical and
 virtual disks. storage-health-exporter reads those from perccli on the host
-(platform/base/monitoring/proxmox-storage-health.yaml), so they would only alert
+(monitoring/core/proxmox-storage-health.yaml), so they would only alert
 twice.
 
 Run it again after a snmp_exporter upgrade, with the image's version:

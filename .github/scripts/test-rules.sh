@@ -21,9 +21,9 @@ spec_of_rule() { # NAME FILE
 spec hardware monitoring/hardware/rules.yaml
 spec overview monitoring/overview/rules.yaml
 spec probes monitoring/probes/rules.yaml
-spec_of_rule alerts platform/base/monitoring/alerts.yaml
-spec_of_rule proxmox-storage-health platform/base/monitoring/proxmox-storage-health.yaml
-spec_of_rule router-metrics platform/base/monitoring/router-metrics.yaml
+spec_of_rule alerts monitoring/core/alerts.yaml
+spec_of_rule proxmox-storage-health monitoring/core/proxmox-storage-health.yaml
+spec_of_rule router-metrics monitoring/core/router-metrics.yaml
 
 # The same alert name with two conditions is on purpose, so no lint for
 # duplicate rules.

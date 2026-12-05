@@ -62,7 +62,7 @@ kubectl get --raw "/api/v1/namespaces/postgresql-linds/pods/<primary-pod>:9187/p
 ```
 
 Prometheus alerts for failed/stale WAL archiving live in
-`platform/base/monitoring/alerts.yaml`. Note that neither those nor the CNPG collector
+`monitoring/core/alerts.yaml`. Note that neither those nor the CNPG collector
 metrics catch a single *failed base backup* — with `method: plugin` the
 collector's backup gauges read `0`, so `kubectl get backups` is still a manual
 check.

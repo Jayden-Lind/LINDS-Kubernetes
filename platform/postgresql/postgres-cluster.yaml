@@ -156,7 +156,7 @@ spec:
 ---
 # Replaces the PodMonitor that spec.monitoring.enablePodMonitor made. It has
 # the same name, so the job label stays postgresql-linds/linds-postgres (the
-# base backup alert in platform/base/monitoring/alerts.yaml prints it). CNPG deletes
+# base backup alert in monitoring/core/alerts.yaml prints it). CNPG deletes
 # only a PodMonitor that the Cluster owns, so it leaves this one alone.
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor

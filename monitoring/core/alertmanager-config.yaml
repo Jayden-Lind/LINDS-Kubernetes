@@ -143,7 +143,7 @@ spec:
         - namespace
         - alertname
     # While Coles is refusing the crawler (ColesCrawlBlocked, in
-    # platform/base/monitoring/alerts.yaml), everything that follows from that is held
+    # monitoring/core/alerts.yaml), everything that follows from that is held
     # back: it is one cause, and it was arriving as nine alerts. Two rules,
     # because the alerts it stands in for live in two places. (ArgoCD's alerts
     # for the catcrawl app were a third, until ArgoCDAppDegraded stopped firing

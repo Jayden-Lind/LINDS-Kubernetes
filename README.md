@@ -28,9 +28,9 @@ The versions are in code: Talos, Kubernetes and Cilium in [LINDS-Terraform](http
 | Folder | Contents |
 | --- | --- |
 | [`applications/`](applications/) | One Argo CD `Application` for each application. The file name is the name of the `Application`. Argo CD does not read `applications/disabled/` |
-| [`apps/`](apps/) | The manifests of the workloads: Immich, Keycloak, the game servers, catcrawl and others |
-| [`platform/`](platform/) | The manifests of the cluster services: storage, certificates, secrets, DNS, the ingress with client certificates, PostgreSQL, and [`platform/base/`](platform/base/) (the arr stack, the alerts, the Argo CD ingress) |
-| [`monitoring/`](monitoring/) | The dashboards, rules and exporters, one folder for each topic |
+| [`apps/`](apps/) | The manifests of the workloads: Immich, the arr stack, Keycloak, the game servers, catcrawl and others |
+| [`platform/`](platform/) | The manifests of the cluster services: storage, certificates, secrets, DNS, the ingress with client certificates, PostgreSQL, and [`platform/base/`](platform/base/) (the CoreDNS configuration, the Argo CD ingress, the account that the routers read the Services with) |
+| [`monitoring/`](monitoring/) | The dashboards, rules and exporters, one folder for each topic. [`monitoring/core/`](monitoring/core/) has the alert routing and what belongs to no other topic |
 | [`bootstrap/`](bootstrap/) | The install of Argo CD |
 | [`docs/`](docs/) | The runbooks |
 | [`archived/`](archived/) | Manifests that are not deployed |

@@ -1,0 +1,11 @@
+resources:
+  - arr.yaml
+  - qbit-manage.yaml
+
+# The config of qbit_manage (qbit-manage.yaml). The name gets a hash of the
+# content, so a change restarts the Deployment.
+configMapGenerator:
+  - name: qbit-manage-config
+    namespace: arr
+    files:
+      - config.yml=qbit-manage-config.yaml

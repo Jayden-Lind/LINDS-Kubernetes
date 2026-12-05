@@ -2,9 +2,9 @@
 # ../alerts.yaml. Not a manifest, and not in the kustomization.
 #
 #   yq 'select(.kind == "PrometheusRule") | .spec | del(.groups[].rules[].annotations.description)' \
-#     platform/base/monitoring/alerts.yaml > /tmp/alerts.rules.yaml
+#     monitoring/core/alerts.yaml > /tmp/alerts.rules.yaml
 #   promtool check rules /tmp/alerts.rules.yaml
-#   promtool test rules platform/base/monitoring/tests/alerts-postgres-eso.test.yaml
+#   promtool test rules monitoring/core/tests/alerts-postgres-eso.test.yaml
 #
 # The series below have the names and labels that the instances and the
 # operator export (read from Prometheus on 2026-11-28). Four of these rules

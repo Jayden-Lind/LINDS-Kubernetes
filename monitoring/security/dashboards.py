@@ -474,7 +474,7 @@ def win_account(f):
 
 
 # Privileged: the groups of ADPrivilegedGroupMemberAdded
-# (platform/base/monitoring/windows-security-alerts.yaml), by SID, and DnsAdmins.
+# (monitoring/core/windows-security-alerts.yaml), by SID, and DnsAdmins.
 PRIVILEGED = ('{{ if and .group_sid (eq (regexReplaceAll '
               '"^S-1-5-21-[0-9-]+-(512|518|519|520|526|527)|^S-1-5-32-(544|548|549|550|551)" .group_sid "") "") }}'
               '▲ yes{{ else if eq .group "DnsAdmins" }}▲ yes{{ end }}')

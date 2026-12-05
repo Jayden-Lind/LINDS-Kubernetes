@@ -32,7 +32,7 @@ EXPORTER (equal to `vantage`), and the target's site is in `target_site`.
 Prometheus is at JD, so when the tunnel is down it cannot scrape the LINDS
 exporter at all, and PrometheusTargetDown fires for every one of its targets.
 With site="linds" on those, Alertmanager holds them back while
-RouterTunnelDown fires (platform/base/monitoring/alertmanager-config.yaml), as it does
+RouterTunnelDown fires (monitoring/core/alertmanager-config.yaml), as it does
 for the other LINDS targets. metricRelabelings put the target's own site back
 on the probe_* series.
 
@@ -91,7 +91,7 @@ PROBES = [
     web("radarr", "https://radarr.linds.com.au/ping", "GET /ping answers 200", "linds"),
     web("sonarr", "https://sonarr.linds.com.au/ping", "GET /ping answers 200", "linds"),
     web("tautulli", "https://tautulli.linds.com.au/status", "GET /status answers 200", "linds"),
-    # CatcrawlViewerDown (platform/base/monitoring/alerts.yaml) already reports the
+    # CatcrawlViewerDown (monitoring/core/alerts.yaml) already reports the
     # viewer's pod; rules.yaml holds this probe's alert back while it fires.
     web("catcrawl", "https://catcrawl.linds.com.au/healthz", "GET /healthz answers 200"),
     web("stirling-pdf", "https://pdf.linds.com.au/api/v1/info/status", "GET /api/v1/info/status answers 200"),

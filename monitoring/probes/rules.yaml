@@ -1,6 +1,6 @@
 # Alerts on the blackbox probes (scrape-configs.yaml, made by targets.py).
 # They go to Discord by the default route of
-# platform/base/monitoring/alertmanager-config.yaml. Two rules of that route
+# monitoring/core/alertmanager-config.yaml. Two rules of that route
 # change what arrives:
 #
 # - While RouterTunnelDown fires for the LINDS tunnel, alerts with
