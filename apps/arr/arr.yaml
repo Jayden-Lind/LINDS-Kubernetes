@@ -122,7 +122,7 @@ spec:
         datacenter: linds
       containers:
         - name: jackett
-          image: linuxserver/jackett:latest@sha256:e17d7d6f6b49e88eaa7fa059b3245d324aefacadd44ae9dcdad83c7f3f5ab94e
+          image: linuxserver/jackett:latest@sha256:7bf1cf23ae260d0c2120ddf71020354c7310c56968d35e79f21c655dba2690e3
           resources:
             requests:
               cpu: 20m
