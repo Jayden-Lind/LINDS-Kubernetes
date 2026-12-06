@@ -4,3 +4,11 @@ resources:
   - immich-pvc.yaml
   - immich-config.yaml
   - immich.yaml
+  - immich-auto-stack.yaml
+
+# The script of the immich-auto-stack CronJob. The name gets a hash of the
+# content, so the next run uses a changed script.
+configMapGenerator:
+  - name: immich-auto-stack-script
+    files:
+      - immich-auto-stack.py

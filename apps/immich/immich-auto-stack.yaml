@@ -1,0 +1,105 @@
+# Puts each camera RAW file in a stack under its HIF or JPG twin, with the
+# HIF (or JPG) as the cover. Immich 3.4 cannot do this by itself: it has no
+# setting for it, and its workflows have no stack action.
+#
+# The script is immich-auto-stack.py (configMapGenerator in
+# kustomization.yaml). The API key is in Vault, linds-keyvault/immich-auto-stack
+# (ClusterExternalSecret in platform/external-secrets/secrets.yaml). It is the
+# Immich key "immich-auto-stack (k8s CronJob)" with asset.read, asset.update
+# and stack.create.
+#
+# Alert: ImmichAutoStackFailing (monitoring/core/alerts.yaml). The stock
+# KubeJobFailed does not notify for these Jobs: each run has its own Job name,
+# so a key that stops working would send a message every hour.
+#
+# To run it now:
+#   kubectl -n immich create job --from=cronjob/immich-auto-stack immich-auto-stack-manual
+# To read all images, not only those of the last 7 days (30 s, 155,000 images):
+#   kubectl -n immich create job --from=cronjob/immich-auto-stack immich-auto-stack-all \
+#     --dry-run=client -o yaml \
+#     | yq '(.spec.template.spec.containers[0].env[] | select(.name == "LOOKBACK_DAYS")).value = "400"' \
+#     | kubectl apply -f -
+# Add an env DRY_RUN=true the same way to see the pairs and change nothing.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: immich-auto-stack
+  namespace: immich
+spec:
+  # Every hour, at minute 17. Library watching is on (immich-config.yaml), so
+  # Immich adds a new file a few minutes after it lands on the NAS. A run with
+  # no new pairs is one search call and takes less than one second.
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  # A run that is more than 30 minutes late does not start; the next one
+  # finds the same pairs.
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # A run takes seconds. 10 minutes is for a slow Immich.
+      activeDeadlineSeconds: 600
+      # Two more pods if the first fails (an Immich restart takes about a
+      # minute). The script also tries each request again.
+      backoffLimit: 2
+      # Delete each Job 6 hours after it ends. The alert reads the CronJob,
+      # not the Jobs.
+      ttlSecondsAfterFinished: 21600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: immich-auto-stack
+            app.kubernetes.io/instance: immich
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          # Near immich-server, which is also at JD.
+          nodeSelector:
+            datacenter: jd
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: auto-stack
+              # Only the standard library: no packages to install.
+              image: docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "-I", "/scripts/immich-auto-stack.py"]
+              env:
+                - name: IMMICH_URL
+                  value: http://immich-server.immich.svc.cluster.local:2283
+                - name: IMMICH_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-auto-stack
+                      key: IMMICH_API_KEY
+                - name: LOOKBACK_DAYS
+                  value: "7"
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                # A run over all images (LOOKBACK_DAYS=400, 155,000 images)
+                # used 200 MiB on 2026-12-06. A normal run uses 25 MiB.
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: scripts
+              configMap:
+                name: immich-auto-stack-script

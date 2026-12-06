@@ -1,0 +1,81 @@
+# promtool unit tests for the immich group of ../alerts.yaml
+# (ImmichAutoStackFailing). Not a manifest, and not in the kustomization.
+# .github/scripts/test-rules.sh makes /tmp/alerts.rules.yaml and runs them.
+#
+# The series have the labels that kube-state-metrics gives (read from
+# Prometheus on 2026-12-06): two pods, so two series of each metric. In a
+# test, time() is the seconds since the start, so a value of 0 is "at the
+# start".
+rule_files:
+  - /tmp/alerts.rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a CronJob that never worked fires 4 hours and 5 minutes after it was made, once
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="immich", cronjob="immich-auto-stack", pod="ksm-a", instance="10.244.5.110:8080"}'
+        values: '0x400'
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="immich", cronjob="immich-auto-stack", pod="ksm-b", instance="10.244.6.124:8080"}'
+        values: '0x400'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: ImmichAutoStackFailing
+      - eval_time: 4h5m
+        alertname: ImmichAutoStackFailing
+      - eval_time: 4h7m
+        alertname: ImmichAutoStackFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: immich
+              cronjob: immich-auto-stack
+            exp_annotations:
+              summary: "Immich auto-stack has not worked for over 4 hours"
+
+  - name: a CronJob that works every hour does not fire
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="immich", cronjob="immich-auto-stack", pod="ksm-a"}'
+        values: '0x600'
+      # The last successful run: minute 17 of each hour, as the schedule.
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="immich", cronjob="immich-auto-stack", pod="ksm-a"}'
+        values: '_x17 1020x59 4620x59 8220x59 11820x59 15420x59 19020x59 22620x59 26220x59 29820x59 33420x59'
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: ImmichAutoStackFailing
+      - eval_time: 9h50m
+        alertname: ImmichAutoStackFailing
+
+  - name: the time counts from the last successful run, not from the creation
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="immich", cronjob="immich-auto-stack", pod="ksm-a"}'
+        values: '0x500'
+      # One good run at 1h, then only failed runs.
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="immich", cronjob="immich-auto-stack", pod="ksm-a"}'
+        values: '_x60 3600x440'
+    alert_rule_test:
+      - eval_time: 4h30m
+        alertname: ImmichAutoStackFailing
+      - eval_time: 5h4m
+        alertname: ImmichAutoStackFailing
+      - eval_time: 5h7m
+        alertname: ImmichAutoStackFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: immich
+              cronjob: immich-auto-stack
+            exp_annotations:
+              summary: "Immich auto-stack has not worked for over 4 hours"
+
+  - name: another CronJob in the namespace does not count
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="immich", cronjob="something-else", pod="ksm-a"}'
+        values: '0x400'
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: ImmichAutoStackFailing
