@@ -1,0 +1,58 @@
+# The config of decluttarr (decluttarr.yaml).
+#
+# Why: Sonarr and Radarr search the next best release only when a download
+# FAILS. A torrent without seeders does not fail, it waits: in 2026 some
+# waited for six months. decluttarr looks at the two queues every 10 minutes,
+# removes a download that cannot finish and puts it on the blocklist. The app
+# then searches again, and takes the next release in the order of
+# configarr-config.yaml (the x265 releases first, then x264).
+general:
+  log_level: INFO
+  # true = only say in the log what would be removed.
+  test_run: false
+  # Minutes between two checks.
+  timer: 10
+  # Public tracker: the torrent and its data are removed from qBittorrent.
+  public_tracker_handling: remove
+  # Private tracker: only the queue entry is removed, so the app can take
+  # another release. The torrent stays in qBittorrent, because the tracker
+  # counts what was downloaded. Remove it there by hand.
+  private_tracker_handling: remove_from_queue
+  # A torrent with this tag in qBittorrent is never touched.
+  protected_tag: Keep
+
+job_defaults:
+  # A download must fail this many checks in a row before it is removed.
+  max_strikes: 3
+
+jobs:
+  # No data moved for 2 days. qBittorrent has the time of the last activity,
+  # so a restart of this pod does not reset the 2 days.
+  remove_stalled:
+    min_days_stalled: 2
+  # A magnet link that got no metadata for 6 hours (36 checks).
+  remove_metadata_missing:
+    max_strikes: 36
+  # qBittorrent says that the download failed.
+  remove_failed_downloads: true
+  # qBittorrent says that the files of the download are gone.
+  remove_missing_files: true
+  # NOT remove_orphans: it removes each torrent of the categories that the
+  # app does not know. A test run on 2026-12-07 named 30 of them, and many
+  # seed a movie that is in the library. qbit_manage (qbit-manage.yaml)
+  # removes those when no library file uses the data and they seeded enough.
+
+instances:
+  sonarr:
+    - base_url: http://sonarr.arr.svc.cluster.local:8989
+      api_key: !ENV SONARR_API_KEY
+  radarr:
+    - base_url: http://radarr.arr.svc.cluster.local:7878
+      api_key: !ENV RADARR_API_KEY
+
+download_clients:
+  qbittorrent:
+    # LINDS-Torrent-02. It needs no login from 10.0.0.0/8. The name must be
+    # the name of the download client in Sonarr and Radarr.
+    - base_url: http://10.0.36.2:8080
+      name: qBittorrent

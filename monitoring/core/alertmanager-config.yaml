@@ -49,6 +49,15 @@ spec:
           - name: job_name
             matchType: "=~"
             value: "immich-auto-stack-.*"
+      # The same for the hourly configarr CronJob and ConfigarrFailing.
+      - receiver: "null"
+        matchers:
+          - name: alertname
+            matchType: "="
+            value: KubeJobFailed
+          - name: job_name
+            matchType: "=~"
+            value: "configarr-.*"
       # Attacks on the Windows domain (windows-security-alerts.yaml, Loki's
       # ruler). Each says that something happened and ends by itself 10
       # minutes later, so they go to a receiver that sends no "resolved"

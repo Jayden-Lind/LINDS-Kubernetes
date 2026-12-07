@@ -71,6 +71,7 @@ Made by `python3 monitoring/probes/targets.py --markdown`.
 | immich | web | jd | `https://photos.linds.com.au/api/server/ping` (http_200) | GET /api/server/ping answers 200 | ProbeTargetDown, warning |
 | jackett | web | linds | `https://jackett.linds.com.au/health` (http_200) | GET /health answers 200 | ProbeTargetDown, warning |
 | maintainerr | web | linds | `https://maintainerr.linds.com.au/api/app/status` (http_200) | GET /api/app/status answers 200 | ProbeTargetDown, warning |
+| prowlarr | web | linds | `https://prowlarr.linds.com.au/ping` (http_200) | GET /ping answers 200 | ProbeTargetDown, warning |
 | radarr | web | linds | `https://radarr.linds.com.au/ping` (http_200) | GET /ping answers 200 | ProbeTargetDown, warning |
 | sonarr | web | linds | `https://sonarr.linds.com.au/ping` (http_200) | GET /ping answers 200 | ProbeTargetDown, warning |
 | stirling-pdf | web | jd | `https://pdf.linds.com.au/api/v1/info/status` (http_200) | GET /api/v1/info/status answers 200 | ProbeTargetDown, warning |

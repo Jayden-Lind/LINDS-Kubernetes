@@ -901,3 +901,25 @@ spec:
           annotations:
             summary: "Immich auto-stack has not worked for over 4 hours"
             description: "No run of the immich-auto-stack CronJob ended without an error for {{ $value | humanizeDuration }}, so new RAW files are not put in a stack under their HIF or JPG. Read the log of the last Job: `kubectl -n immich logs job/<name>` (`kubectl -n immich get jobs`). HTTP 401 or 403: the Immich API key in Vault (linds-keyvault/immich-auto-stack) was deleted or lost a permission (it needs asset.read, asset.update, stack.create). Connection errors: immich-server is down. CreateContainerConfigError: the Secret immich-auto-stack is missing (ExternalSecret). A suspended CronJob also causes this alert. Nothing is lost: the next good run stacks the pairs of the last 7 days."
+
+    # The hourly configarr CronJob (apps/arr/configarr.yaml), which writes the
+    # config of Sonarr, Radarr and Prowlarr from git. One alert for the
+    # CronJob, as for immich-auto-stack above; alertmanager-config.yaml sends
+    # KubeJobFailed for these Jobs to "null".
+    - name: arr
+      rules:
+        - alert: ConfigarrFailing
+          # No successful run in 4 hours: 3 or 4 runs failed one after the
+          # other. One failed run is normal when a tracker is slow to answer
+          # the test of a new indexer.
+          expr: >
+            time() - max by (namespace, cronjob) (
+              kube_cronjob_status_last_successful_time{namespace="arr", cronjob="configarr"}
+              or kube_cronjob_created{namespace="arr", cronjob="configarr"}
+            ) > 4 * 3600
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Configarr has not worked for over 4 hours"
+            description: "No run of the configarr CronJob ended without an error for {{ $value | humanizeDuration }}, so a change to apps/arr/configarr-config.yaml or to the indexer list in Vault is not in Sonarr, Radarr and Prowlarr. The apps keep the config they have. Read the log of the last Job: `kubectl -n arr logs job/<name>` (`kubectl -n arr get jobs`); the line `Failure during configuring` names the app. HTTP 401: an API key in Vault (linds-keyvault/arr) is not the key of the app. `Connection test failed` for an indexer: the login of the tracker in Vault is wrong, or the tracker is down. CreateContainerConfigError: a Secret is missing (the ExternalSecrets in apps/arr/external-secrets.yaml). A suspended CronJob also causes this alert."

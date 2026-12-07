@@ -1,0 +1,67 @@
+# promtool unit tests for the arr group of ../alerts.yaml (ConfigarrFailing).
+# Not a manifest, and not in the kustomization.
+# .github/scripts/test-rules.sh makes /tmp/alerts.rules.yaml and runs them.
+#
+# The same form as immich-auto-stack.test.yaml: two kube-state-metrics pods,
+# so two series of each metric, and time() is the seconds since the start.
+rule_files:
+  - /tmp/alerts.rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a CronJob that never worked fires 4 hours and 5 minutes after it was made, once
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="arr", cronjob="configarr", pod="ksm-a"}'
+        values: '0x400'
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="arr", cronjob="configarr", pod="ksm-b"}'
+        values: '0x400'
+    alert_rule_test:
+      - eval_time: 4h5m
+        alertname: ConfigarrFailing
+      - eval_time: 4h7m
+        alertname: ConfigarrFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: arr
+              cronjob: configarr
+            exp_annotations:
+              summary: "Configarr has not worked for over 4 hours"
+
+  - name: one failed run between good runs does not fire
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="arr", cronjob="configarr", pod="ksm-a"}'
+        values: '0x600'
+      # Good runs at minute 43 of hours 0, 1, 3 and 4 and later; the run of
+      # hour 2 failed.
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="arr", cronjob="configarr", pod="ksm-a"}'
+        values: '_x43 2580x59 6180x119 13380x59 16980x59 20580x59 24180x59 27780x59 31380x59'
+    alert_rule_test:
+      - eval_time: 3h40m
+        alertname: ConfigarrFailing
+      - eval_time: 8h
+        alertname: ConfigarrFailing
+
+  - name: the time counts from the last successful run
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="arr", cronjob="configarr", pod="ksm-a"}'
+        values: '0x500'
+      # One good run at 1h, then only failed runs.
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="arr", cronjob="configarr", pod="ksm-a"}'
+        values: '_x60 3600x440'
+    alert_rule_test:
+      - eval_time: 5h4m
+        alertname: ConfigarrFailing
+      - eval_time: 5h7m
+        alertname: ConfigarrFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: arr
+              cronjob: configarr
+            exp_annotations:
+              summary: "Configarr has not worked for over 4 hours"

@@ -64,6 +64,14 @@ spec:
         site: "linds"
         module: "http_200"
         cert: "cert-manager"
+    # prowlarr: GET /ping answers 200
+    - targets: ["https://prowlarr.linds.com.au/ping"]
+      labels:
+        target: "prowlarr"
+        kind: "web"
+        site: "linds"
+        module: "http_200"
+        cert: "cert-manager"
     # radarr: GET /ping answers 200
     - targets: ["https://radarr.linds.com.au/ping"]
       labels:
@@ -493,6 +501,14 @@ spec:
     - targets: ["https://maintainerr.linds.com.au/api/app/status"]
       labels:
         target: "maintainerr"
+        kind: "web"
+        site: "linds"
+        module: "http_200"
+        cert: "cert-manager"
+    # prowlarr: GET /ping answers 200
+    - targets: ["https://prowlarr.linds.com.au/ping"]
+      labels:
+        target: "prowlarr"
         kind: "web"
         site: "linds"
         module: "http_200"
