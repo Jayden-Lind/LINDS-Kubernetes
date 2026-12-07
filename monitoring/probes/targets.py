@@ -86,7 +86,6 @@ PROBES = [
     web("argocd", "https://argocd.linds.com.au/healthz", "GET /healthz answers 200 (argocd-server)"),
     web("bazarr", "https://bazarr.linds.com.au/api/system/ping", "GET /api/system/ping answers 200", "linds"),
     web("flaresolverr", "https://flaresolverr.linds.com.au/health", "GET /health answers 200", "linds"),
-    web("jackett", "https://jackett.linds.com.au/health", "GET /health answers 200", "linds"),
     web("maintainerr", "https://maintainerr.linds.com.au/api/app/status", "GET /api/app/status answers 200", "linds"),
     web("prowlarr", "https://prowlarr.linds.com.au/ping", "GET /ping answers 200", "linds"),
     web("radarr", "https://radarr.linds.com.au/ping", "GET /ping answers 200", "linds"),

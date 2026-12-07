@@ -1,7 +1,7 @@
 ---
-# The arr stack at LINDS: Sonarr, Radarr, Prowlarr, Jackett, Bazarr,
-# Maintainerr, Tautulli, FlareSolverr, qbit_manage, decluttarr, Configarr and
-# the popular-movies list. apps/arr/README.md says how they work together.
+# The arr stack at LINDS: Sonarr, Radarr, Prowlarr, Bazarr, Maintainerr,
+# Tautulli, FlareSolverr, qbit_manage, decluttarr, Configarr and the
+# popular-movies list. apps/arr/README.md says how they work together.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

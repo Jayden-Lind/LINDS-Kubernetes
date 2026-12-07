@@ -69,7 +69,6 @@ Made by `python3 monitoring/probes/targets.py --markdown`.
 | home-assistant | web | jd | `https://home.linds.com.au/manifest.json` (http_200) | GET /manifest.json answers 200 (Home Assistant's own web server) | ProbeTargetDown, warning |
 | hubble-ui | web | jd | `https://hubble.linds.com.au/` (http_200) | GET / answers 200 | ProbeTargetDown, warning |
 | immich | web | jd | `https://photos.linds.com.au/api/server/ping` (http_200) | GET /api/server/ping answers 200 | ProbeTargetDown, warning |
-| jackett | web | linds | `https://jackett.linds.com.au/health` (http_200) | GET /health answers 200 | ProbeTargetDown, warning |
 | maintainerr | web | linds | `https://maintainerr.linds.com.au/api/app/status` (http_200) | GET /api/app/status answers 200 | ProbeTargetDown, warning |
 | prowlarr | web | linds | `https://prowlarr.linds.com.au/ping` (http_200) | GET /ping answers 200 | ProbeTargetDown, warning |
 | radarr | web | linds | `https://radarr.linds.com.au/ping` (http_200) | GET /ping answers 200 | ProbeTargetDown, warning |

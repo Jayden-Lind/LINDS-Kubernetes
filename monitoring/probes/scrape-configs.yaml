@@ -48,14 +48,6 @@ spec:
         site: "linds"
         module: "http_200"
         cert: "cert-manager"
-    # jackett: GET /health answers 200
-    - targets: ["https://jackett.linds.com.au/health"]
-      labels:
-        target: "jackett"
-        kind: "web"
-        site: "linds"
-        module: "http_200"
-        cert: "cert-manager"
     # maintainerr: GET /api/app/status answers 200
     - targets: ["https://maintainerr.linds.com.au/api/app/status"]
       labels:
@@ -485,14 +477,6 @@ spec:
     - targets: ["https://flaresolverr.linds.com.au/health"]
       labels:
         target: "flaresolverr"
-        kind: "web"
-        site: "linds"
-        module: "http_200"
-        cert: "cert-manager"
-    # jackett: GET /health answers 200
-    - targets: ["https://jackett.linds.com.au/health"]
-      labels:
-        target: "jackett"
         kind: "web"
         site: "linds"
         module: "http_200"

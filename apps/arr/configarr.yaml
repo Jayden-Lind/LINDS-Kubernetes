@@ -55,14 +55,24 @@ spec:
               # is marked experimental.
               image: ghcr.io/raydak-labs/configarr:1.41.1@sha256:7dcce2a8517f4f9424ce7e198cfd9e3e3779ce499127b8f56668b00f885b9120
               imagePullPolicy: IfNotPresent
+              # Configarr ends with "no error" also when an app failed, and
+              # its STOP_ON_ERROR ends the run at the first app that fails.
+              # Neither is right here: Radarr cannot make the list "Tracker
+              # Popular" before Prowlarr has the indexer that the list reads,
+              # and Prowlarr is the last app of a run. So each app is tried,
+              # and this reads the last line of the log, for example
+              #   Execution Summary ...: SONARR: (1/0/0) - RADARR: (0/1/0) ...
+              # (success/failure/skipped). The Job fails when the line is not
+              # there or when an app has a failure, so the alert can see it.
+              command: ["sh", "-c"]
+              args:
+                - |
+                  node index.js 2>&1 | tee /tmp/run.log
+                  summary=$(grep 'Execution Summary' /tmp/run.log) || exit 1
+                  ! echo "$summary" | grep -q -E '\([0-9]+/[1-9][0-9]*/[0-9]+\)'
               env:
                 - name: DRY_RUN
                   value: "false"
-                # An error in one app ends the run with an error, so the Job
-                # fails and the alert can see it. Without this the Job ends
-                # "Complete" with the error only in its log.
-                - name: STOP_ON_ERROR
-                  value: "true"
                 - name: TELEMETRY_ENABLED
                   value: "false"
                 - name: LOG_LEVEL
