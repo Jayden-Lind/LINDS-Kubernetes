@@ -1,3 +1,7 @@
+# The config of Jackett, which Prowlarr replaced on 2026-12-07 (prowlarr.yaml).
+# Jackett itself is gone. The volume stays for some weeks, so that Jackett can
+# come back with its config if Prowlarr gives trouble. To delete the volume
+# and its data, delete this block.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -100,83 +104,6 @@ spec:
   resources:
     requests:
       storage: 1Gi
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: jackett
-  namespace: arr
-spec:
-  selector:
-    matchLabels:
-      app: jackett
-  strategy:
-    type: Recreate
-  template:
-    metadata:
-      labels:
-        app: jackett
-    spec:
-      terminationGracePeriodSeconds: 120
-      nodeSelector:
-        datacenter: linds
-      containers:
-        - name: jackett
-          image: linuxserver/jackett:latest@sha256:2e0841d5b0e46a6bcbb6f01274ec0cd6bba31bdda250bfd3db1cc330e9cd8ba5
-          resources:
-            requests:
-              cpu: 20m
-              memory: 128Mi
-          volumeMounts:
-            - mountPath: /config
-              name: arr-config
-          ports:
-            - containerPort: 9117
-      restartPolicy: Always
-      volumes:
-        - name: arr-config
-          persistentVolumeClaim:
-            claimName: jackett-config
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: jackett
-  namespace: arr
-spec:
-  ports:
-    - port: 9117
-      targetPort: 9117
-      protocol: TCP
-      name: http
-  selector:
-    app: jackett
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: jackett
-  namespace: arr
-  annotations:
-    cert-manager.io/cluster-issuer: linds-ca
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-spec:
-  ingressClassName: nginx
-  rules:
-    - host: jackett.linds.com.au
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: jackett
-                port:
-                  number: 9117
-  tls:
-    - hosts:
-        - jackett.linds.com.au
-      secretName: jackett-linds-com-au-tls
 ---
 apiVersion: apps/v1
 kind: Deployment

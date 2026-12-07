@@ -17,7 +17,6 @@ is, and how to change one.
 | qbit_manage | `qbit-manage.yaml`, `qbit-manage-config.yaml` | Removes a torrent and its data when no library file uses the data and it seeded enough. |
 | Maintainerr | `arr.yaml` | Removes movies and series from the library that nobody watched for a long time. |
 | Bazarr, Tautulli | `arr.yaml` | Subtitles (not set up), and Plex statistics. |
-| Jackett | `arr.yaml` | The indexer proxy before Prowlarr. It goes away when the private tracker works through Prowlarr. |
 
 qBittorrent is not in the cluster. It runs on LINDS-Torrent-02
 (LINDS-Ansible, role `torrent`).
@@ -31,6 +30,7 @@ qBittorrent is not in the cluster. It runs on LINDS-Torrent-02
 | The API keys of the three apps | Vault, `linds-keyvault/arr` | See "The indexers" below. |
 | The Plex sign-in of the Plex connections and the Plex Watchlist lists | The app | Sign in again in the web UI. Configarr does not have the token and does not change it. |
 | Radarr: Clean Library Level | The app | Settings > Import Lists. See "The lists" below before you change it. |
+| The Minimum Availability and the Monitor setting of each list | The app | Settings > Import Lists. Configarr has no key for them and does not change them. Tracker Popular has "Announced": each movie on it has a release on the tracker already. |
 | The webhook of the Ruddarr phone app | The app | The phone app makes and changes it. |
 | The movies and series, their history, the blocklist | The app (its database, on the `*-config` volume) | The web UI. |
 
@@ -180,8 +180,22 @@ for 4 hours. The description of the alert says what to read.
 
 **One run of Configarr fails with "Connection test failed" after you add an
 indexer.** Configarr waits 10 seconds for Prowlarr to test a new indexer. A
-site with a Cloudflare check can take longer. Prowlarr completes the test
-and saves the indexer. The next run finds it and ends without an error.
+site with a Cloudflare check, or a tracker with a login, can take longer.
+Prowlarr completes the test and saves the indexer. The next run finds it and
+ends without an error.
+
+**A new stack needs three or four runs of Configarr.** The parts depend on
+each other in this order: Prowlarr gets the two entries of the private
+tracker (one run for each, see above), then tracker-popular has a list (it
+tries again each 10 minutes), then Radarr accepts the list "Tracker
+Popular". Radarr tests a new list and refuses one that gives an error. Each
+run does what it can, and the next run does the rest. To go faster, start
+the runs by hand and restart tracker-popular between them.
+
+**The test of the second entry of the private tracker fails with "Unable to
+parse JSON response".** Two logins to the same account at the same moment
+do this: Prowlarr was still giving the first entry to Sonarr and Radarr.
+Wait a minute and run Configarr again.
 
 **An indexer is in Prowlarr but not in Sonarr or Radarr.** Look for the tag
 `apps` on the indexer. Then read the log of Prowlarr: the app refuses an
