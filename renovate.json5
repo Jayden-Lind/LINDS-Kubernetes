@@ -33,6 +33,8 @@
       "/^apps/pdf/pdf\\.yaml$/",
       "/^apps/factorio/deployment\\.yaml$/",
       "/^apps/immich/immich\\.yaml$/",
+      // python:<version>-slim of the auto-stack CronJob.
+      "/^apps/immich/immich-auto-stack\\.yaml$/",
       "/^monitoring/core/pushgateway\\.yaml$/",
       "/^apps/catcrawl/[^/]+\\.ya?ml$/",
       // Valheim's server image. The tag is the wrapper scripts, not the game
@@ -149,6 +151,7 @@
         "apps/pdf/pdf.yaml",
         "apps/factorio/deployment.yaml",
         "apps/immich/immich.yaml",
+        "apps/immich/immich-auto-stack.yaml",
         "applications/home-assistant.yaml",
         "applications/plex-jd.yaml",
       ],
