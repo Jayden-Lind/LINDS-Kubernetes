@@ -1,0 +1,109 @@
+---
+# The popular movies of the private tracker, as an import list for Radarr
+# ("Tracker Popular" in configarr-config.yaml). What it does, and why it must
+# never give an empty list: tracker-popular.py.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker-popular
+  namespace: arr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tracker-popular
+  template:
+    metadata:
+      labels:
+        app: tracker-popular
+    spec:
+      nodeSelector:
+        datacenter: linds
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tracker-popular
+          # Only the standard library: no packages to install.
+          image: docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "-I", "/scripts/tracker-popular.py"]
+          env:
+            - name: PROWLARR_URL
+              value: http://prowlarr.arr.svc.cluster.local:9696
+            - name: PROWLARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: arr-api-keys
+                  key: PROWLARR_API_KEY
+            # The name of the indexer in Prowlarr that is sorted by seeders.
+            # It names the tracker, so it is a Vault value.
+            - name: POPULAR_INDEXER
+              valueFrom:
+                secretKeyRef:
+                  name: arr-api-keys
+                  key: POPULAR_INDEXER
+            # Movies/HD, UHD, BluRay and WEB-DL. One page of results each.
+            - name: CATEGORIES
+              value: "2040,2045,2050,2080"
+            # How many movies the list has.
+            - name: TOP_N
+              value: "50"
+            # Movies of this year and last year only. 0 = all years.
+            - name: NEWEST_YEARS
+              value: "2"
+            - name: REFRESH_HOURS
+              value: "6"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 8080
+          # /healthz says only that the program runs. /movies.json gives 503
+          # on purpose while there is no good list.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: tracker-popular-script
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracker-popular
+  namespace: arr
+spec:
+  selector:
+    app: tracker-popular
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

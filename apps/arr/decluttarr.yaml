@@ -1,0 +1,79 @@
+---
+# decluttarr: removes a download that cannot finish from the queues of Sonarr
+# and Radarr, so that the app searches the next best release. What it removes
+# and why: decluttarr-config.yaml.
+#
+# To see what it would remove, and remove nothing: set test_run to true in
+# decluttarr-config.yaml on a branch, or read the log: each removal is a line
+# "Job '<name>' triggered removal: <release>".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: decluttarr
+  namespace: arr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: decluttarr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: decluttarr
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      nodeSelector:
+        datacenter: linds
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: decluttarr
+          # A version, not `latest`: this program removes downloads. Read the
+          # release notes before a new version.
+          image: ghcr.io/manimatter/decluttarr:v2.2.0@sha256:fd3dc206c17df32190cda1bed2ef3ee1cb9726bd108aa7e97e83e47cb3e72d78
+          env:
+            # decluttarr-config.yaml reads the two keys with !ENV.
+            - name: RADARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: arr-api-keys
+                  key: RADARR_API_KEY
+            - name: SONARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: arr-api-keys
+                  key: SONARR_API_KEY
+            - name: TZ
+              value: Australia/Melbourne
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            # It writes a log file also when it logs to the console.
+            - name: logs
+              mountPath: /app/logs
+      volumes:
+        - name: config
+          configMap:
+            name: decluttarr-config
+        - name: logs
+          emptyDir: {}

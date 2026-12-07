@@ -1,0 +1,124 @@
+---
+# Configarr: writes configarr-config.yaml into Sonarr, Radarr and Prowlarr.
+# The apps keep their config in their own databases; this makes git the place
+# to change it. README.md says what is in git and what is not.
+#
+# Alert: ConfigarrFailing (monitoring/core/alerts.yaml). The stock
+# KubeJobFailed does not notify for these Jobs (alertmanager-config.yaml).
+#
+# To run it now:
+#   kubectl -n arr create job --from=cronjob/configarr configarr-manual
+# To see what a changed config would do, and change nothing:
+#   kubectl -n arr create job --from=cronjob/configarr configarr-dry \
+#     --dry-run=client -o yaml \
+#     | yq '(.spec.template.spec.containers[0].env[] | select(.name == "DRY_RUN")).value = "true"' \
+#     | kubectl apply -f -
+# The log of the Job has a "Diff Report" for each app.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: configarr
+  namespace: arr
+spec:
+  # Every hour, at minute 43. A run with nothing to change takes 15 seconds.
+  schedule: "43 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 900
+      # No second pod: the next run is one hour away, and a second try in the
+      # same minute sends the same requests to a site that just said no.
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 21600
+      template:
+        metadata:
+          labels:
+            app: configarr
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          nodeSelector:
+            datacenter: linds
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: configarr
+              # Read the release notes before a new version: the Prowlarr part
+              # is marked experimental.
+              image: ghcr.io/raydak-labs/configarr:1.41.1@sha256:7dcce2a8517f4f9424ce7e198cfd9e3e3779ce499127b8f56668b00f885b9120
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: DRY_RUN
+                  value: "false"
+                # An error in one app ends the run with an error, so the Job
+                # fails and the alert can see it. Without this the Job ends
+                # "Complete" with the error only in its log.
+                - name: STOP_ON_ERROR
+                  value: "true"
+                - name: TELEMETRY_ENABLED
+                  value: "false"
+                - name: LOG_LEVEL
+                  value: info
+                # git writes its config in HOME.
+                - name: HOME
+                  value: /tmp
+                - name: RADARR_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: arr-api-keys
+                      key: RADARR_API_KEY
+                - name: SONARR_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: arr-api-keys
+                      key: SONARR_API_KEY
+                - name: PROWLARR_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: arr-api-keys
+                      key: PROWLARR_API_KEY
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /app/config/config.yml
+                  subPath: config.yml
+                  readOnly: true
+                - name: secrets
+                  mountPath: /app/config/secrets.yml
+                  subPath: secrets.yml
+                  readOnly: true
+                # Configarr clones the TRaSH-Guides repositories at each run,
+                # also when the config uses none of them.
+                - name: repos
+                  mountPath: /app/repos
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: config
+              configMap:
+                name: configarr-config
+            - name: secrets
+              secret:
+                secretName: configarr-secrets
+            - name: repos
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

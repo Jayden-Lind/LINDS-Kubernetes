@@ -1,0 +1,517 @@
+# The settings of Sonarr, Radarr and Prowlarr at LINDS. Configarr
+# (configarr.yaml) writes them into the apps each hour, so a change made in an
+# app's web UI lasts until the next run. Change this file instead.
+#
+# What is NOT here, and stays only in the apps:
+#   - the Plex sign-in of the Plex connections and of the Plex Watchlist lists
+#     (sign in again in the web UI if a list or connection is made new)
+#   - Radarr: Settings > Import Lists > Clean Library Level. It is "Remove
+#     Movie and Delete Files" on purpose: a movie that leaves the lists is
+#     deleted. README.md says what that means for a change to the lists.
+#   - which indexers there are. Vault has them (key prowlarr_indexers of
+#     linds-keyvault/arr); !secret reads them from the Secret configarr-secrets.
+#
+# How a release is chosen (both apps; README.md has the reasons):
+#   one quality tier (720p and 1080p from any source), then the score:
+#     x265 +50, 1080p +10, repack or proper +5
+#   so: x265 1080p > x265 720p > x264 1080p > x264 720p.
+#   A release with a score of 60 or more is downloaded at once. Every other
+#   release waits until it is 48 hours old.
+
+# No TRaSH-Guides templates are used; all formats and profiles are below.
+customFormatDefinitions:
+  - trash_id: linds-x265
+    trash_scores:
+      default: 50
+    name: x265
+    includeCustomFormatWhenRenaming: false
+    specifications:
+      - name: x265
+        implementation: ReleaseTitleSpecification
+        negate: false
+        required: false
+        fields:
+          # The indexers give "H 265" with a space as often as "H.265".
+          value: '[xh][ ._-]?265|\bHEVC(\b|\d)'
+  - trash_id: linds-1080p
+    trash_scores:
+      default: 10
+    name: 1080p
+    includeCustomFormatWhenRenaming: false
+    specifications:
+      - name: 1080p
+        implementation: ResolutionSpecification
+        negate: false
+        required: true
+        fields:
+          value: 1080
+  - trash_id: linds-repack-proper
+    trash_scores:
+      default: 5
+    name: Repack/Proper
+    includeCustomFormatWhenRenaming: false
+    specifications:
+      - name: Repack
+        implementation: ReleaseTitleSpecification
+        negate: false
+        required: false
+        fields:
+          value: '\b(Repack\d?)\b'
+      - name: Proper
+        implementation: ReleaseTitleSpecification
+        negate: false
+        required: false
+        fields:
+          value: '\b(Proper)\b'
+      - name: Rerip
+        implementation: ReleaseTitleSpecification
+        negate: false
+        required: false
+        fields:
+          value: '\b(Rerip)\b'
+  - trash_id: linds-not-english
+    trash_scores:
+      default: 0
+    name: Not English (Multi/Dual)
+    includeCustomFormatWhenRenaming: false
+    specifications:
+      - name: multi/dual/vostfr
+        implementation: ReleaseTitleSpecification
+        negate: false
+        required: false
+        fields:
+          value: '\b(multi(-?audio)?|dual[ .-]?audio|vostfr)\b'
+  - trash_id: linds-hdr-dv
+    trash_scores:
+      default: 0
+    name: HDR/Dolby Vision
+    includeCustomFormatWhenRenaming: false
+    specifications:
+      - name: hdr/dv
+        implementation: ReleaseTitleSpecification
+        negate: false
+        required: false
+        fields:
+          value: '\b(HDR10(?:\+|Plus)?|HDR|DoVi|Dolby[ .]?Vision|DV)\b'
+
+radarr:
+  linds:
+    base_url: http://radarr.arr.svc.cluster.local:7878
+    api_key: !env RADARR_API_KEY
+
+    # This file is the whole truth for these three.
+    delete_unmanaged_custom_formats:
+      enabled: true
+    delete_unmanaged_quality_profiles:
+      enabled: true
+    tags: []
+    delete_unmanaged_tags:
+      enabled: true
+
+    custom_formats:
+      - trash_ids: [linds-x265, linds-1080p, linds-repack-proper]
+        assign_scores_to:
+          - name: HD - 720p/1080p
+          - name: HD-1080p
+      # The profile of the lists takes no release with more than one audio
+      # language and no HDR or Dolby Vision release.
+      - trash_ids: [linds-not-english, linds-hdr-dv]
+        assign_scores_to:
+          - name: HD - 720p/1080p
+            score: -10000
+
+    quality_profiles:
+      # The profile of the lists.
+      - name: HD - 720p/1080p
+        language: English
+        reset_unmatched_scores:
+          enabled: true
+        upgrade:
+          allowed: true
+          until_quality: HD
+          until_score: 60
+          min_format_score: 1
+        min_format_score: 0
+        quality_sort: top
+        qualities:
+          - name: HD
+            qualities:
+              - Bluray-1080p
+              - WEBRip-1080p
+              - WEBDL-1080p
+              - HDTV-1080p
+              - Bluray-720p
+              - WEBRip-720p
+              - WEBDL-720p
+              - HDTV-720p
+      # Older titles. 1080p only, the file is never replaced.
+      - name: HD-1080p
+        language: Original
+        reset_unmatched_scores:
+          enabled: true
+        upgrade:
+          allowed: false
+          until_quality: 1080p
+          until_score: 60
+          min_format_score: 1
+        min_format_score: 0
+        quality_sort: top
+        qualities:
+          - name: 1080p
+            qualities:
+              - Bluray-1080p
+              - WEBRip-1080p
+              - WEBDL-1080p
+              - HDTV-1080p
+
+    # MB for each minute. "preferred" decides between releases that are equal
+    # in tier, score and seeders: the one nearest to it wins. Without it the
+    # largest release wins.
+    quality_definition:
+      qualities:
+        - {quality: HDTV-720p, min: 0, preferred: 15, max: 100}
+        - {quality: WEBDL-720p, min: 0, preferred: 15, max: 100}
+        - {quality: WEBRip-720p, min: 0, preferred: 15, max: 100}
+        - {quality: Bluray-720p, min: 0, preferred: 15, max: 100}
+        - {quality: HDTV-1080p, min: 0, preferred: 30, max: 100}
+        - {quality: WEBDL-1080p, min: 0, preferred: 30, max: 100}
+        - {quality: WEBRip-1080p, min: 0, preferred: 30, max: 100}
+
+    delay_profiles:
+      default:
+        enableUsenet: false
+        enableTorrent: true
+        preferredProtocol: torrent
+        usenetDelay: 2880
+        torrentDelay: 2880
+        bypassIfHighestQuality: false
+        bypassIfAboveCustomFormatScore: true
+        minimumCustomFormatScore: 60
+
+    media_management:
+      # The score of Repack/Proper replaces this. With "prefer", a repack of
+      # any codec is above every x265 release.
+      downloadPropersAndRepacks: doNotPrefer
+      copyUsingHardlinks: true
+      importExtraFiles: true
+      extraFileExtensions: srt,sub,idx,ass,ssa
+
+    media_naming_api:
+      renameMovies: false
+
+    indexer_config:
+      rss_sync_interval: 15
+
+    root_folders:
+      - /mnt/nas/Movies
+
+    download_clients:
+      data:
+        # LINDS-Torrent-02. It needs no login from 10.0.0.0/8.
+        - name: qBittorrent
+          type: qbittorrent
+          enable: true
+          priority: 1
+          remove_completed_downloads: true
+          remove_failed_downloads: true
+          fields:
+            host: 10.0.36.2
+            port: 8080
+            use_ssl: false
+            movie_category: radarr
+      delete_unmanaged:
+        enabled: true
+      config:
+        enable_completed_download_handling: true
+        # A failed download goes to the blocklist and the next best release is
+        # searched. decluttarr.yaml makes a stalled torrent a failed download.
+        auto_redownload_failed: true
+        auto_redownload_failed_from_interactive_search: true
+        check_for_finished_download_interval: 1
+
+    import_lists:
+      data:
+        - name: Plex Watchlist
+          type: PlexImport
+          enabled: true
+          enable_auto: true
+          search_on_add: true
+          quality_profile: HD - 720p/1080p
+          root_folder: /mnt/nas/Movies
+        # The most downloaded movies of the last days on the private tracker
+        # (tracker-popular.yaml).
+        - name: Tracker Popular
+          type: StevenLuImport
+          enabled: true
+          enable_auto: true
+          search_on_add: true
+          quality_profile: HD - 720p/1080p
+          root_folder: /mnt/nas/Movies
+          fields:
+            link: http://tracker-popular.arr.svc.cluster.local:8080/movies.json
+        # The list that Tracker Popular replaces. It stays on until Tracker
+        # Popular is seen to work: to end it, set the three values to false.
+        # Radarr then deletes each movie that only this list holds (84
+        # movies, 253 GiB on 2026-12-07) at its next list sync. README.md.
+        - name: IMDb Popular Movies
+          type: IMDbListImport
+          enabled: true
+          enable_auto: true
+          search_on_add: true
+          quality_profile: HD - 720p/1080p
+          root_folder: /mnt/nas/Movies
+          fields:
+            list_id: popular
+      delete_unmanaged:
+        enabled: false
+
+    notifications:
+      data:
+        - name: Plex Media Server
+          type: PlexServer
+          events:
+            on_download: true
+            on_upgrade: true
+            on_rename: true
+            on_movie_delete: true
+            on_movie_file_delete: true
+            on_movie_file_delete_for_upgrade: true
+          fields:
+            update_library: true
+      # The Ruddarr app on the phone makes and changes its own webhook.
+      delete_unmanaged:
+        enabled: false
+
+sonarr:
+  linds:
+    base_url: http://sonarr.arr.svc.cluster.local:8989
+    api_key: !env SONARR_API_KEY
+
+    delete_unmanaged_custom_formats:
+      enabled: true
+    delete_unmanaged_quality_profiles:
+      enabled: true
+    tags: []
+    delete_unmanaged_tags:
+      enabled: true
+
+    custom_formats:
+      - trash_ids: [linds-x265, linds-1080p, linds-repack-proper]
+        assign_scores_to:
+          - name: HD - 720p/1080p
+          - name: Any
+      - trash_ids: [linds-not-english, linds-hdr-dv]
+        assign_scores_to:
+          - name: HD - 720p/1080p
+            score: -10000
+
+    quality_profiles:
+      # The profile of the Plex Watchlist.
+      - name: HD - 720p/1080p
+        reset_unmatched_scores:
+          enabled: true
+        upgrade:
+          allowed: true
+          until_quality: HD
+          until_score: 60
+          min_format_score: 1
+        min_format_score: 0
+        quality_sort: top
+        qualities:
+          - name: HD
+            qualities:
+              - Bluray-1080p
+              - WEBDL-1080p
+              - WEBRip-1080p
+              - HDTV-1080p
+              - Bluray-720p
+              - WEBDL-720p
+              - WEBRip-720p
+              - HDTV-720p
+      # Series added by hand. Old series exist only in SD, so SD is the last
+      # choice here. The file is never replaced.
+      - name: Any
+        reset_unmatched_scores:
+          enabled: true
+        upgrade:
+          allowed: false
+          until_quality: HD
+          until_score: 60
+          min_format_score: 1
+        min_format_score: 0
+        quality_sort: top
+        qualities:
+          - name: HD
+            qualities:
+              - Bluray-1080p
+              - WEBDL-1080p
+              - WEBRip-1080p
+              - HDTV-1080p
+              - Bluray-720p
+              - WEBDL-720p
+              - WEBRip-720p
+              - HDTV-720p
+          - name: Bluray-576p
+          - name: Bluray-480p
+          - name: DVD
+          - name: WEBDL-480p
+          - name: WEBRip-480p
+          - name: SDTV
+
+    quality_definition:
+      qualities:
+        - {quality: HDTV-720p, min: 3, preferred: 15, max: 125}
+        - {quality: WEBRip-720p, min: 3, preferred: 15, max: 130}
+        - {quality: WEBDL-720p, min: 3, preferred: 15, max: 130}
+        - {quality: Bluray-720p, min: 4, preferred: 15, max: 130}
+        - {quality: HDTV-1080p, min: 4, preferred: 25, max: 125}
+        - {quality: WEBRip-1080p, min: 4, preferred: 25, max: 130}
+        - {quality: WEBDL-1080p, min: 4, preferred: 25, max: 130}
+        - {quality: Bluray-1080p, min: 4, preferred: 25, max: 155}
+
+    delay_profiles:
+      default:
+        enableUsenet: false
+        enableTorrent: true
+        preferredProtocol: torrent
+        usenetDelay: 2880
+        torrentDelay: 2880
+        bypassIfHighestQuality: false
+        bypassIfAboveCustomFormatScore: true
+        minimumCustomFormatScore: 60
+
+    media_management:
+      downloadPropersAndRepacks: doNotPrefer
+      copyUsingHardlinks: true
+      importExtraFiles: true
+      extraFileExtensions: srt,sub
+
+    media_naming_api:
+      renameEpisodes: false
+
+    indexer_config:
+      rss_sync_interval: 15
+
+    root_folders:
+      - /mnt/nas/TVShows
+      - /mnt/nas/torrent
+
+    download_clients:
+      data:
+        - name: qBittorrent
+          type: qbittorrent
+          enable: true
+          priority: 1
+          remove_completed_downloads: true
+          remove_failed_downloads: true
+          fields:
+            host: 10.0.36.2
+            port: 8080
+            use_ssl: false
+            tv_category: tv-sonarr
+      delete_unmanaged:
+        enabled: true
+      config:
+        enable_completed_download_handling: true
+        auto_redownload_failed: true
+        auto_redownload_failed_from_interactive_search: true
+
+    import_lists:
+      data:
+        - name: Plex Watchlist
+          type: PlexImport
+          enable_auto: true
+          search_on_add: true
+          quality_profile: HD - 720p/1080p
+          root_folder: /mnt/nas/TVShows
+      delete_unmanaged:
+        enabled: false
+
+    notifications:
+      data:
+        - name: Plex Media Server
+          type: PlexServer
+          events:
+            on_download: true
+            on_upgrade: true
+            on_import_complete: true
+            on_rename: true
+            on_series_add: true
+            on_series_delete: true
+            on_episode_file_delete: true
+            on_episode_file_delete_for_upgrade: true
+          fields:
+            update_library: true
+      delete_unmanaged:
+        enabled: false
+
+prowlarr:
+  linds:
+    base_url: http://prowlarr.arr.svc.cluster.local:9696
+    api_key: !env PROWLARR_API_KEY
+
+    sync_profiles:
+      data:
+        - name: Standard
+          enable_rss: true
+          enable_automatic_search: true
+          enable_interactive_search: true
+          minimum_seeders: 1
+
+    # The tags of an indexer (in the Vault list) decide two things:
+    #   apps          Prowlarr gives the indexer to Sonarr and Radarr. An
+    #                 indexer without it stays in Prowlarr only; that is how
+    #                 the indexer that tracker-popular.yaml reads is kept out
+    #                 of the apps.
+    #   flaresolverr  The indexer goes through FlareSolverr when its site
+    #                 shows a Cloudflare check.
+    indexer_proxies:
+      data:
+        - name: FlareSolverr
+          type: FlareSolverr
+          fields:
+            host: http://flaresolverr.arr.svc.cluster.local:8191/
+            requestTimeout: 60
+          tags:
+            - flaresolverr
+
+    # The list is a Vault value. An indexer that is not in the list is removed
+    # from Prowlarr, and then from Sonarr and Radarr.
+    indexers:
+      data: !secret PROWLARR_INDEXERS
+      delete_unmanaged:
+        enabled: true
+
+    applications:
+      data:
+        - name: Radarr
+          type: Radarr
+          sync_level: fullSync
+          fields:
+            prowlarrUrl: http://prowlarr.arr.svc.cluster.local:9696
+            baseUrl: http://radarr.arr.svc.cluster.local:7878
+            apiKey: !env RADARR_API_KEY
+            # 2000 is the parent category "Movies": a search in it gives
+            # every movie category of the indexer. The others are named for
+            # an indexer that does not have the parent.
+            syncCategories: [2000, 2020, 2030, 2040, 2045, 2050, 2060, 2070, 2080]
+            # decluttarr puts a stalled torrent on the blocklist. This makes
+            # the blocklist count for the same torrent from another indexer.
+            syncRejectBlocklistedTorrentHashesWhileGrabbing: true
+          tags:
+            - apps
+        - name: Sonarr
+          type: Sonarr
+          sync_level: fullSync
+          fields:
+            prowlarrUrl: http://prowlarr.arr.svc.cluster.local:9696
+            baseUrl: http://sonarr.arr.svc.cluster.local:8989
+            apiKey: !env SONARR_API_KEY
+            syncCategories: [5000, 5030, 5040, 5045]
+            animeSyncCategories: [5070]
+            syncRejectBlocklistedTorrentHashesWhileGrabbing: true
+          tags:
+            - apps
+      delete_unmanaged:
+        enabled: true
+      sync_indexers: true

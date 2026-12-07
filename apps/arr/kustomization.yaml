@@ -1,11 +1,32 @@
 resources:
   - arr.yaml
+  - prowlarr.yaml
+  - configarr.yaml
+  - decluttarr.yaml
+  - tracker-popular.yaml
   - qbit-manage.yaml
+  - external-secrets.yaml
 
-# The config of qbit_manage (qbit-manage.yaml). The name gets a hash of the
-# content, so a change restarts the Deployment.
+# The name of each ConfigMap gets a hash of the content, so a change restarts
+# the Deployment that uses it, and the next Configarr run reads the new file.
 configMapGenerator:
+  # The config of qbit_manage (qbit-manage.yaml).
   - name: qbit-manage-config
     namespace: arr
     files:
       - config.yml=qbit-manage-config.yaml
+  # The settings of Sonarr, Radarr and Prowlarr (configarr.yaml).
+  - name: configarr-config
+    namespace: arr
+    files:
+      - config.yml=configarr-config.yaml
+  # The config of decluttarr (decluttarr.yaml).
+  - name: decluttarr-config
+    namespace: arr
+    files:
+      - config.yaml=decluttarr-config.yaml
+  # The program of tracker-popular.yaml.
+  - name: tracker-popular-script
+    namespace: arr
+    files:
+      - tracker-popular.py

@@ -50,6 +50,17 @@
       "/^monitoring/hardware/[^/]+-exporter\\.yaml$/",
       // qbit_manage. Read its release notes for config changes first.
       "/^apps/arr/qbit-manage\\.yaml$/",
+      // Prowlarr follows `latest` (a digest, merged by Renovate).
+      // tracker-popular runs python:<version>-slim.
+      "/^apps/arr/prowlarr\\.yaml$/",
+      "/^apps/arr/tracker-popular\\.yaml$/",
+      // decluttarr removes downloads, and Configarr writes the config of
+      // three apps: both have a version, and a person merges a new one.
+      // Read the release notes first. Configarr: its Prowlarr part is marked
+      // experimental; test a new version with DRY_RUN (the top of
+      // configarr.yaml says how).
+      "/^apps/arr/decluttarr\\.yaml$/",
+      "/^apps/arr/configarr\\.yaml$/",
     ],
   },
 
@@ -148,6 +159,8 @@
       matchUpdateTypes: ["digest"],
       matchFileNames: [
         "apps/arr/arr.yaml",
+        "apps/arr/prowlarr.yaml",
+        "apps/arr/tracker-popular.yaml",
         "apps/pdf/pdf.yaml",
         "apps/factorio/deployment.yaml",
         "apps/immich/immich.yaml",

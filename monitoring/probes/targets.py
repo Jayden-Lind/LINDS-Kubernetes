@@ -88,6 +88,7 @@ PROBES = [
     web("flaresolverr", "https://flaresolverr.linds.com.au/health", "GET /health answers 200", "linds"),
     web("jackett", "https://jackett.linds.com.au/health", "GET /health answers 200", "linds"),
     web("maintainerr", "https://maintainerr.linds.com.au/api/app/status", "GET /api/app/status answers 200", "linds"),
+    web("prowlarr", "https://prowlarr.linds.com.au/ping", "GET /ping answers 200", "linds"),
     web("radarr", "https://radarr.linds.com.au/ping", "GET /ping answers 200", "linds"),
     web("sonarr", "https://sonarr.linds.com.au/ping", "GET /ping answers 200", "linds"),
     web("tautulli", "https://tautulli.linds.com.au/status", "GET /status answers 200", "linds"),

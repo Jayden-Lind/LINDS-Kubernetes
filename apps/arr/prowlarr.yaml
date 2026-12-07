@@ -1,0 +1,120 @@
+---
+# Prowlarr: the one place that holds the indexers. It gives them to Sonarr and
+# Radarr (Settings > Apps). Configarr writes its config (configarr.yaml); which
+# indexers there are is a Vault value, not a file in this repository
+# (README.md).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prowlarr-config
+  namespace: arr
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: zfs-iscsi
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prowlarr
+  namespace: arr
+spec:
+  selector:
+    matchLabels:
+      app: prowlarr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: prowlarr
+    spec:
+      terminationGracePeriodSeconds: 120
+      nodeSelector:
+        datacenter: linds
+      containers:
+        - name: prowlarr
+          image: linuxserver/prowlarr:latest@sha256:5411875d60114c4cedeb0a681b531da790b22e1901d7b15563a742dccea6e628
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+          env:
+            - name: PGID
+              value: "0"
+            - name: PUID
+              value: "1000"
+            # The API key comes from Vault, so Configarr, Sonarr and Radarr
+            # know it before Prowlarr starts for the first time.
+            - name: PROWLARR__AUTH__APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: arr-api-keys
+                  key: PROWLARR_API_KEY
+            # The same login rule as Sonarr and Radarr: no login from local
+            # addresses. Without these two a new Prowlarr shows its set-up
+            # page and answers no API call.
+            - name: PROWLARR__AUTH__METHOD
+              value: Forms
+            - name: PROWLARR__AUTH__REQUIRED
+              value: DisabledForLocalAddresses
+            # See RADARR__SERVER__TRUSTEDNETWORKS in arr.yaml.
+            - name: PROWLARR__SERVER__TRUSTEDNETWORKS
+              value: 10.244.0.0/16
+            # See RADARR__SERVER__ALLOWEDHOSTS in arr.yaml.
+            - name: PROWLARR__SERVER__ALLOWEDHOSTS
+              value: prowlarr.linds.com.au,prowlarr.arr.svc.k8s.linds.com.au,prowlarr.arr.svc.cluster.local,prowlarr.arr.svc,prowlarr.arr,prowlarr
+            - name: PROWLARR__LOG__ANALYTICSENABLED
+              value: "false"
+          volumeMounts:
+            - mountPath: /config
+              name: arr-config
+          ports:
+            - containerPort: 9696
+      restartPolicy: Always
+      volumes:
+        - name: arr-config
+          persistentVolumeClaim:
+            claimName: prowlarr-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prowlarr
+  namespace: arr
+spec:
+  ports:
+    - port: 9696
+      targetPort: 9696
+      protocol: TCP
+      name: http
+  selector:
+    app: prowlarr
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prowlarr
+  namespace: arr
+  annotations:
+    cert-manager.io/cluster-issuer: linds-ca
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: prowlarr.linds.com.au
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prowlarr
+                port:
+                  number: 9696
+  tls:
+    - hosts:
+        - prowlarr.linds.com.au
+      secretName: prowlarr-linds-com-au-tls
