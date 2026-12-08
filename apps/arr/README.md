@@ -103,7 +103,6 @@ Radarr adds movies from its import lists:
 - **Plex Watchlist**: what a person put on the watchlist in Plex.
 - **Tracker Popular**: the 50 movies of this year and last year with the
   most seeders on the private tracker (`tracker-popular.py`).
-- **IMDb Popular Movies**: the list before Tracker Popular. It is off.
 
 Sonarr has the Plex Watchlist only.
 
@@ -114,8 +113,12 @@ Sonarr has the Plex Watchlist only.
 >
 > - A movie that you add by hand in Radarr is deleted at the next list sync.
 >   Put it on the Plex Watchlist as well.
-> - If you disable or delete a list, Radarr deletes each movie that only that
->   list holds.
+> - If you delete a list, Radarr deletes each movie that only that list
+>   holds. A list that is only set to off keeps its movies: Radarr does not
+>   forget the movies of a list until the list is deleted. To end a list,
+>   delete it in Radarr and in `configarr-config.yaml`.
+> - Radarr cleans only when it gets a list again: the Plex Watchlist each
+>   6 hours, Tracker Popular each day.
 > - Radarr does not clean while a list fails. For this reason
 >   tracker-popular answers with an error when it has no good list. It never
 >   gives an empty list.
