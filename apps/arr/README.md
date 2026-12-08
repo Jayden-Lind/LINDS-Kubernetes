@@ -103,8 +103,7 @@ Radarr adds movies from its import lists:
 - **Plex Watchlist**: what a person put on the watchlist in Plex.
 - **Tracker Popular**: the 50 movies of this year and last year with the
   most seeders on the private tracker (`tracker-popular.py`).
-- **IMDb Popular Movies**: the list before Tracker Popular. See the comment
-  in `configarr-config.yaml` for how to end it.
+- **IMDb Popular Movies**: the list before Tracker Popular. It is off.
 
 Sonarr has the Plex Watchlist only.
 

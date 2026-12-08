@@ -249,15 +249,15 @@ radarr:
           root_folder: /mnt/nas/Movies
           fields:
             link: http://tracker-popular.arr.svc.cluster.local:8080/movies.json
-        # The list that Tracker Popular replaces. It stays on until Tracker
-        # Popular is seen to work: to end it, set the three values to false.
-        # Radarr then deletes each movie that only this list holds (84
-        # movies, 253 GiB on 2026-12-07) at its next list sync. README.md.
+        # The list that Tracker Popular replaced. It is off since 2026-12-08:
+        # Radarr deleted each movie that only this list held. It stays here,
+        # off, because Configarr does not delete a list that is not in this
+        # file. To use it again, set the three values to true.
         - name: IMDb Popular Movies
           type: IMDbListImport
-          enabled: true
-          enable_auto: true
-          search_on_add: true
+          enabled: false
+          enable_auto: false
+          search_on_add: false
           quality_profile: HD - 720p/1080p
           root_folder: /mnt/nas/Movies
           fields:
