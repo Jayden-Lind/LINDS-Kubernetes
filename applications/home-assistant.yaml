@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://pajikos.github.io/home-assistant-helm-chart
     chart: home-assistant
-    targetRevision: 0.3.94
+    targetRevision: 0.3.95
     helm:
       values: |
         # renovate: datasource=docker depName=ghcr.io/home-assistant/home-assistant
