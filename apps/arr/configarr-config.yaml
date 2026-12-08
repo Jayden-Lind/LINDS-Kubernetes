@@ -498,8 +498,11 @@ prowlarr:
             # decluttarr puts a stalled torrent on the blocklist. This makes
             # the blocklist count for the same torrent from another indexer.
             syncRejectBlocklistedTorrentHashesWhileGrabbing: true
+          # An indexer gets to an app when the two have a tag in common:
+          # "apps" for the two apps, "radarr" or "sonarr" for one of them.
           tags:
             - apps
+            - radarr
         - name: Sonarr
           type: Sonarr
           sync_level: fullSync
@@ -512,6 +515,7 @@ prowlarr:
             syncRejectBlocklistedTorrentHashesWhileGrabbing: true
           tags:
             - apps
+            - sonarr
       delete_unmanaged:
         enabled: true
       sync_indexers: true

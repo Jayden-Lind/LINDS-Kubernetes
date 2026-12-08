@@ -146,8 +146,9 @@ In Vault the value must be one line.
 - `definition` is the name of the indexer definition in Prowlarr (Indexers >
   Add Indexer; the file names in `/config/Definitions`).
 - `fields` has the settings of that indexer, such as a login.
-- The tag `apps` gives the indexer to Sonarr and Radarr. An indexer without
-  it stays in Prowlarr only.
+- The tag `apps` gives the indexer to Sonarr and Radarr. The tag `sonarr` or
+  `radarr` gives it to that app only. An indexer without one of these tags
+  stays in Prowlarr only.
 - The tag `flaresolverr` sends the indexer through FlareSolverr.
 - An indexer that is not in the list is removed from Prowlarr, and then from
   Sonarr and Radarr.
@@ -200,7 +201,8 @@ Wait a minute and run Configarr again.
 **An indexer is in Prowlarr but not in Sonarr or Radarr.** Look for the tag
 `apps` on the indexer. Then read the log of Prowlarr: the app refuses an
 indexer that gives no result in its categories ("No Results in configured
-categories").
+categories"). Prowlarr tries again at each sync. If the other app accepts
+the indexer, replace the tag `apps` with the tag of that app.
 
 **Radarr shows "Lists unavailable".** A list failed, and Radarr does not
 clean the library while it fails. For Tracker Popular, open
