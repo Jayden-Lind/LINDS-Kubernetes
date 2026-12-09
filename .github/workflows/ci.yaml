@@ -146,3 +146,51 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.12
         with:
           args: -color
+
+  # What a merge changes in the manifests that Argo CD applies, as a comment on
+  # the pull request. It is a job of this workflow, not a workflow of its own,
+  # so that the workflow is complete only when the comment is there: Renovate
+  # merges a pull request of image digests when this workflow is complete.
+  preview:
+    name: Preview
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # To write the comment. For a pull request from a fork, GitHub gives a
+      # token that can only read, and the result is in the summary of the job.
+      pull-requests: write
+    steps:
+      # The merge commit and its parents. The first parent is the default
+      # branch before the merge.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          path: head
+
+      - name: Check out the default branch before the merge
+        run: git -C head worktree add --detach ../base HEAD^1
+
+      - name: Compare the manifests
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet pyyaml
+          .venv/bin/python head/.github/scripts/preview.py base head \
+            "$(git -C head rev-parse --short HEAD^1)" "$(git -C head rev-parse --short HEAD^2)" > preview.md
+          cat preview.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Write the comment
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- linds-k8s-preview -->")) | .id' | head -n 1)
+          if [ -n "${id}" ]; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F body=@preview.md > /dev/null
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -F body=@preview.md > /dev/null
+          fi
