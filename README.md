@@ -48,6 +48,11 @@ GitHub Actions checks each pull request ([`.github/workflows/ci.yaml`](.github/w
   `.github/scripts/check-generated.sh`.
 - `yamllint`, `shellcheck` and `actionlint` find no problem.
 
+A comment on the pull request shows what a merge changes: the objects that
+are new, changed or removed in each Application, and the pods that restart
+(`.github/scripts/preview.py`). It compares manifests. It does not read the
+cluster.
+
 ## Bootstrap
 
 After building the cluster with [Terraform](https://github.com/Jayden-Lind/LINDS-Terraform/blob/main/proxmox/talos.tf), the cluster is hydrated with three `kubectl` commands:
