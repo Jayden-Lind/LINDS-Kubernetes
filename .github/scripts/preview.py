@@ -47,7 +47,9 @@ Loader.add_constructor("tag:yaml.org,2002:value", lambda loader, node: loader.co
 
 
 def load_all(text):
-    return [d for d in yaml.load_all(text, Loader=Loader) if isinstance(d, dict) and d.get("kind")]
+    docs = [d for d in yaml.load_all(text, Loader=Loader) if isinstance(d, dict) and d.get("kind")]
+    # Argo CD does not apply the test hooks of a Helm chart.
+    return [d for d in docs if "test" not in ((d.get("metadata") or {}).get("annotations") or {}).get("helm.sh/hook", "")]
 
 
 def applications(tree):
@@ -182,7 +184,10 @@ def notes_for(key, old, new):
     kind, notes = key[0], []
     o, n = without_version_labels(old), without_version_labels(new)
     if kind in WORKLOADS and o.get("spec", {}).get("template") != n.get("spec", {}).get("template"):
-        notes.append("its pods restart")
+        if n.get("spec", {}).get("updateStrategy", {}).get("type") == "OnDelete":
+            notes.append("its pods get the change when they start again (update strategy `OnDelete`)")
+        else:
+            notes.append("its pods restart")
     fixed = {"StatefulSet": ("selector", "serviceName", "volumeClaimTemplates"), "Deployment": ("selector",),
              "DaemonSet": ("selector",), "PersistentVolumeClaim": ("storageClassName", "accessModes", "volumeName")}
     for field in fixed.get(kind, ()):

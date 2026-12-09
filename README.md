@@ -120,6 +120,7 @@ flowchart LR
 * [iSCSI volume mount failures](docs/iscsi-pvc-mount-failures.md)
 * [Storage tuning at JD](docs/jd-storage-tuning.md)
 * [Rotate the catcrawl database password](docs/rotate-catcrawl-db-password.md)
+* [Unseal Vault after a restart](docs/vault-unseal.md)
 
 ---
 
