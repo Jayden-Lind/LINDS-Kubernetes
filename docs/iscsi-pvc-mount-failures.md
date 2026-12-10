@@ -120,3 +120,46 @@ A pre-existing target bound to a specific `IP:3260` blocks the default
 wildcard `0.0.0.0:3260` bind for newly created targets, which then have **no
 portal** — same "login OK but no disk" symptom at provision time. Keep all
 targets on wildcard portals (see the 2026-06 arr-suite migration notes).
+
+## Related failure: a mounted volume becomes read-only
+
+This is not a mount failure: the pod runs, but it cannot write.
+
+### Symptoms
+
+* The application logs `attempt to write a readonly database` (SQLite) or
+  `Read-only file system`.
+* `mount` in the pod shows `emergency_ro` on the volume.
+* `talosctl -n <node> dmesg` shows `session recovery timed out after N secs`,
+  then `Aborting journal` and `Remounting filesystem read-only`.
+* Alerts come from other places: a Job of the application fails (for
+  example `ConfigarrFailing`), and ArgoCD shows the application as Degraded.
+
+### Cause
+
+The iSCSI connection was down for longer than the session's
+`replacement_timeout`, so the kernel failed the I/O in its queue. The LINDS
+nodes get to jd-proxmox-02 through the IPsec tunnel, so a WAN outage at
+either site can cause this. On 2026-12-10 the JD WAN was down for about 6
+minutes and the timeout was the default 120 s. The iscsiadm wrapper
+(`platform/democratic-csi/iscsiadm-wrapper.yaml`) now sets 3600 s at each
+login. Thus, only an outage of more than one hour causes this now.
+
+Each session's current value:
+
+```bash
+kubectl -n democratic-csi exec <democratic-csi-iscsi-node-pod> -c csi-driver -- \
+  sh -c 'grep . /sys/class/iscsi_session/session*/recovery_tmo'
+```
+
+### Recovery
+
+1. On jd-proxmox-02, make a snapshot of the zvol:
+   `zfs snapshot VM/truenas-nas/k8s-iscsi/v/pvc-<uuid>@pre-fsck-<date>`.
+2. Optional: check the filesystem on a clone. A clone is not in LIO, thus
+   `e2fsck` can use it:
+   `zfs clone <snapshot> VM/fsck-tmp-<app>`, then
+   `e2fsck -f -y /dev/zvol/VM/fsck-tmp-<app>`, then `zfs destroy` the clone.
+   If e2fsck finds only "Free blocks count wrong", no repair is necessary.
+3. Delete the pod. democratic-csi logs out and in again, and the mount
+   replays the journal. The kernel log shows `recovery complete`.
