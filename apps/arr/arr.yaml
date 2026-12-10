@@ -337,7 +337,7 @@ spec:
         datacenter: linds
       containers:
         - name: bazarr
-          image: linuxserver/bazarr:latest@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6
+          image: linuxserver/bazarr:latest@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada
           resources:
             requests:
               cpu: 50m
@@ -430,7 +430,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: maintainerr
-          image: ghcr.io/maintainerr/maintainerr:latest@sha256:124b53cfec9c17dae03a69243b0a2e7b6de740150112b5210b784ce8fa0a2852
+          image: ghcr.io/maintainerr/maintainerr:latest@sha256:89dc965ed21a531b30580219ba3b9903bcc201427f8abf2efc5ff2b2ffec4e2f
           resources:
             requests:
               cpu: 50m
