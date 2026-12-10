@@ -201,8 +201,18 @@ spec:
           # was holding it back. It said nothing the crawl alerts had not: each
           # crawler, the vacuum and the viewer have alerts of their own, which
           # name the one that is failing and stop when there is nothing new.
+          #
+          # keep_firing_for: a CronJob that fails each run makes its app go
+          # from Degraded to Progressing while the next run starts, and back
+          # to Degraded when it fails. Without keep_firing_for, each run ended
+          # the alert and started a new one: on 2026-12-10 the hourly
+          # configarr Job sent "arr is degraded" nine times in nine hours
+          # (Prowlarr's volume was read-only). ConfigarrFailing and the other
+          # Job alerts tell which Job fails. The cost: "resolved" comes 30
+          # minutes after the app is healthy.
           expr: argocd_app_info{health_status="Degraded", name!="catcrawl"} == 1
           for: 2m
+          keep_firing_for: 30m
           labels:
             severity: critical
           annotations:

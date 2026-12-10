@@ -1,13 +1,30 @@
 # iscsiadm for the node plugin of democratic-csi. values.yaml mounts it over
 # /usr/local/sbin/iscsiadm of the image.
 #
-# It is the wrapper of the image with one more step: before a logout, it waits
-# until no filesystem on the disks of the session is mounted on the node.
-# Without the wait, a logout can remove a disk that a container still writes
-# to, and the filesystem gets errors.
+# It is the wrapper of the image with two more steps:
 #
-# The wait is at most ISCSIADM_LOGOUT_WAIT seconds (default 25): democratic-csi
-# stops an iscsiadm call after 30 s.
+# 1. Before a logout, it waits until no filesystem on the disks of the session
+#    is mounted on the node. Without the wait, a logout can remove a disk that
+#    a container still writes to, and the filesystem gets errors.
+#    The wait is at most ISCSIADM_LOGOUT_WAIT seconds (default 25):
+#    democratic-csi stops an iscsiadm call after 30 s.
+#
+# 2. Before a login, it sets node.session.timeo.replacement_timeout to
+#    ISCSIADM_REPLACEMENT_TIMEOUT seconds (default 3600). This is the time that
+#    the kernel keeps the I/O of a session in a queue while the connection is
+#    down. After this time, the kernel fails the I/O, and ext4 sets the
+#    filesystem to read-only until the pod starts again.
+#    The open-iscsi default is 120 s. That is sufficient on a LAN, but the LINDS
+#    nodes get to the target on jd-proxmox-02 through the IPsec tunnel, which
+#    goes down each time a WAN goes down. On 2026-12-10 at 12:27 UTC the JD WAN
+#    was down for about 6 minutes: four arr volumes on talos-linds-worker-01
+#    became read-only, and Prowlarr stayed read-only until the next day.
+#    With 3600 s, the applications stop until the tunnel is back, then continue
+#    with no errors. The cost: during an outage, a pod on a LINDS node that
+#    stops can stay in Terminating until the tunnel is back or the time ends.
+#    democratic-csi makes the node record again (-o new) before each login, so
+#    the record has the default each time. This step must be immediately before
+#    the login, which copies the value from the record into the session.
 #
 # CAUTION: Do not set ISCSI_DEFAULT_TIMEOUT to make the limit longer. Each
 # iscsiadm call then fails with ERR_OUT_OF_RANGE, and no iSCSI volume mounts.
@@ -26,6 +43,7 @@ data:
     : "${ISCSIADM_HOST_STRATEGY:=chroot}"
     : "${ISCSIADM_HOST_PATH:=iscsiadm}"
     : "${ISCSIADM_LOGOUT_WAIT:=25}"
+    : "${ISCSIADM_REPLACEMENT_TIMEOUT:=3600}"
 
     echoerr() { printf "%s\n" "$*" >&2; }
 
@@ -63,17 +81,39 @@ data:
       done
     }
 
+    # Set the replacement timeout on the node record of target $1, portal $2.
+    # This calls this wrapper again: an update is not a login or a logout, so
+    # it goes directly to the host's iscsiadm. If the update fails, the login
+    # continues with the default, because a volume that mounts is better than
+    # a volume that does not mount.
+    set_replacement_timeout() {
+      if ! "${BASH_SOURCE[0]}" -m node -T "$1" -p "$2" -o update \
+        -n node.session.timeo.replacement_timeout \
+        -v "${ISCSIADM_REPLACEMENT_TIMEOUT}" > /dev/null 2>&1; then
+        log "$1: could not set replacement_timeout ${ISCSIADM_REPLACEMENT_TIMEOUT}; the session gets the default"
+      fi
+    }
+
+    # democratic-csi logs in with:  iscsiadm -m node -T <iqn> -p <portal> -l
     # democratic-csi logs out with: iscsiadm -m node -T <iqn> -p <portal> -u
+    login=0
     logout=0
     target=""
+    portal=""
     args=("$@")
     for ((i = 0; i < ${#args[@]}; i++)); do
       case "${args[i]}" in
+        -l | --login) login=1 ;;
         -u | --logout) logout=1 ;;
         -T | --targetname) target="${args[i + 1]}" ;;
         --targetname=*) target="${args[i]#--targetname=}" ;;
+        -p | --portal) portal="${args[i + 1]}" ;;
+        --portal=*) portal="${args[i]#--portal=}" ;;
       esac
     done
+    if ((login)) && [[ -n "${target}" && -n "${portal}" ]]; then
+      set_replacement_timeout "${target}" "${portal}"
+    fi
     if ((logout)) && [[ -n "${target}" ]]; then
       wait_for_release "${target}"
     fi
