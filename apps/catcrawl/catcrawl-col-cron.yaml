@@ -43,10 +43,12 @@ spec:
           restartPolicy: Never
           # Pin to the node every successful crawl has run on (egress
           # 101.186.138.194). Unpinned, the December 9 run landed on
-          # linds-worker-01, whose external network path hung that afternoon:
-          # both attempts died on the first fetch with zero bytes. The
-          # talos-worker nodes egress via 124.187.214.125, which Incapsula
-          # challenged at first contact on December 6.
+          # linds-worker-01 and was refused from its first page: an
+          # Incapsula block episode whose incident IDs are in the run's
+          # logs. The talos-worker nodes egress via 124.187.214.125,
+          # which Incapsula challenged at first contact on December 6, so
+          # an unpinned run draws between the proven path and one with no
+          # history at all.
           nodeName: talos-linds-worker-02
           imagePullSecrets:
             - name: ghcr-pull-secret
