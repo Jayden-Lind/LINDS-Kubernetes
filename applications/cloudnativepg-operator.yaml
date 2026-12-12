@@ -17,7 +17,7 @@ spec:
       path: platform/postgresql
     - repoURL: https://cloudnative-pg.github.io/grafana-dashboards
       chart: cluster
-      targetRevision: v0.0.5
+      targetRevision: 0.0.6
   ignoreDifferences:
     - group: postgresql.cnpg.io
       kind: Cluster
