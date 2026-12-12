@@ -173,6 +173,8 @@ data:
       # A host that stops sending logs. Then the other rules cannot see it,
       # so this is an alert on its own. These sources sent a line at least
       # every hour on each of the 29 days (the longest gap was 1.0 hours);
+      # the Windows servers do so because of a heartbeat event every 30
+      # minutes (LINDS-Ansible role windows_logs), not by themselves;
       # the torrent VMs, LINDS-Plex-01 and the switches have gaps of 2 to
       # 100 hours and are not here. Add a host to both lists when it sends
       # logs all the time. Base rate: 0.
