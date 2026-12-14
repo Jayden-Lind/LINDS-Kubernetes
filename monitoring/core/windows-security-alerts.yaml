@@ -158,6 +158,89 @@ data:
                 {{ $labels.actor }} added {{ $labels.member }} to
                 {{ $labels.group_name }} on {{ $labels.hostname }}.
 
+          # A new domain account. An attacker who has rights in the domain
+          # makes an account to come back with. Accounts are made a few times
+          # a year here, and all of them from LINDS-Ansible (role
+          # windows_directory). Base rate: 2 in 29 days, an alert test and
+          # one service account.
+          - alert: ADAccountCreated
+            expr: |
+              sum by (hostname, actor, account) (
+                count_over_time(
+                  {job="windows", channel="Security"} | event_id="4720"
+                  | json event_data="event_data"
+                  | line_format "{{.event_data}}"
+                  | regexp "<Data Name='SubjectUserName'>(?P<actor>[^<]*)</Data>"
+                  | regexp "<Data Name='TargetUserName'>(?P<account>[^<]*)</Data>"
+                [10m])
+              ) > 0
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.actor }} made the domain account
+                {{ $labels.account }} (on {{ $labels.hostname }}).
+
+          # One account set the password of a different account (4724). An
+          # attacker who has the right "Reset password" on an account takes
+          # it over this way, and does not need the old password. The reset
+          # that comes with a new account is left out (ADAccountCreated
+          # tells that). Base rate: 0.
+          - alert: ADPasswordResetByOther
+            expr: |
+              (
+                sum by (hostname, actor, account) (
+                  count_over_time(
+                    {job="windows", channel="Security"} | event_id="4724"
+                    | json event_data="event_data"
+                    | line_format "{{.event_data}}"
+                    | regexp "<Data Name='SubjectUserName'>(?P<actor>[^<]*)</Data>"
+                    | regexp "<Data Name='TargetUserName'>(?P<account>[^<]*)</Data>"
+                  [10m])
+                ) > 0
+              )
+              unless on (account)
+              sum by (account) (
+                count_over_time(
+                  {job="windows", channel="Security"} | event_id="4720"
+                  | json event_data="event_data"
+                  | line_format "{{.event_data}}"
+                  | regexp "<Data Name='TargetUserName'>(?P<account>[^<]*)</Data>"
+                [20m])
+              )
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.actor }} set a new password for the domain account
+                {{ $labels.account }} (on {{ $labels.hostname }}).
+
+          # Someone tried to set the Directory Services Restore Mode password
+          # of a domain controller (4794). This password is the local
+          # administrator of the controller, and with one registry value it
+          # can log on while the directory runs: a back door that stays when
+          # all domain passwords change. Nothing here sets it after the
+          # promotion of a controller. Base rate: 0.
+          - alert: ADDsrmPasswordSet
+            expr: |
+              sum by (hostname, actor) (
+                count_over_time(
+                  {job="windows", channel="Security"} | event_id="4794"
+                  | json event_data="event_data"
+                  | line_format "{{.event_data}}"
+                  | regexp "<Data Name='SubjectUserName'>(?P<actor>[^<]*)</Data>"
+                [10m])
+              ) > 0
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.actor }} tried to set the Directory Services
+                Restore Mode password of {{ $labels.hostname }}.
+
           # A new service. Attackers install a service to run code as SYSTEM
           # (PsExec, impacket smbexec and psexec, many implants). Driver and
           # agent updates also add services (virtio-win, Defender), about six
@@ -214,3 +297,76 @@ data:
               summary: >-
                 {{ $labels.actor }} changed the audit policy of
                 {{ $labels.hostname }}.
+
+          # A log other than the Security log was cleared. Windows writes
+          # event 104 to the System log for each log that is cleared (1102
+          # is only for the Security log). Nothing here clears a log.
+          # Base rate: 0.
+          - alert: WindowsEventLogCleared
+            expr: |
+              sum by (hostname, log) (
+                count_over_time(
+                  {job="windows", channel="System"} | event_id="104"
+                  | json message="message"
+                  | line_format "{{.message}}"
+                  | regexp "The (?P<log>.+) log file was cleared"
+                [10m])
+              ) > 0
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                A log of {{ $labels.hostname }} was cleared: {{ $labels.log }}.
+
+      # What Microsoft Defender and the DNS service report about themselves.
+      - name: windows-security-services
+        interval: 1m
+        rules:
+          # Microsoft Defender found malware or unwanted software on a
+          # server: 1116 found, 1117 action done, 1118 and 1119 action
+          # failed, 1006 found by a scan, 1015 suspicious behaviour. The
+          # servers are not used to browse or to read mail, so each one is
+          # worth a look. Base rate: 0 (no event of the Defender log came in
+          # the 29 days).
+          # CAUTION: After an update of the Defender platform, Alloy can
+          # stop reading this log. WindowsLogChannelUnreadable
+          # (monitoring/security/rules.yaml) tells when.
+          - alert: WindowsDefenderThreat
+            expr: |
+              sum by (hostname, threat) (
+                count_over_time(
+                  {job="windows", channel="Microsoft-Windows-Windows Defender/Operational"}
+                  | event_id=~"1006|1015|1116|1117|1118|1119"
+                  | json event_data="event_data"
+                  | line_format "{{.event_data}}"
+                  | regexp "<Data Name='Threat Name'>(?P<threat>[^<]*)</Data>"
+                [10m])
+              ) > 0
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                Microsoft Defender found {{ $labels.threat }} on
+                {{ $labels.hostname }}.
+
+          # The DNS service loaded a plug-in DLL (770), or tried to and
+          # failed (150). A member of DnsAdmins can set ServerLevelPluginDll
+          # and the DNS service then runs that DLL as SYSTEM on a domain
+          # controller. No DNS server here has a plug-in. Base rate: 0.
+          - alert: WindowsDNSServerPluginLoaded
+            expr: |
+              sum by (hostname) (
+                count_over_time(
+                  {job="windows", channel="DNS Server"} | event_id=~"150|770"
+                [10m])
+              ) > 0
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                The DNS service of {{ $labels.hostname }} loaded, or tried to
+                load, a plug-in DLL. Look at ServerLevelPluginDll under
+                HKLM\SYSTEM\CurrentControlSet\Services\DNS\Parameters.

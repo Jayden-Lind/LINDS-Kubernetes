@@ -50,13 +50,24 @@ the receiver `discord-security`, one time, with no "resolved" message.
 |---|---|---|---|
 | `SSHPasswordLogin` | warning | An SSH login used a password or keyboard-interactive, not a key | 0 |
 | `SSHLoginFromPublicAddress` | critical | An SSH login came from an address that is not private (not in 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, or an IPv6 link-local or ULA address) | 0 |
-| `LoginFailureBurst` | warning | From one address in 10 minutes: 10 SSH failure lines (about five guesses), 5 failed Proxmox logins, or 5 failed Keycloak logins | 0 |
+| `LoginFailureBurst` | warning | From one address in 10 minutes: 10 SSH failure lines (about five guesses), 5 failed Proxmox logins, 5 failed Keycloak logins, or 5 failed Immich logins | 0 |
 | `RootAccessRefused` | warning | sudo or su refused a user | 0 |
 | `ADPasswordGuessing` | warning | 10 failed domain logons (4625, 4771) for user accounts from one address in 10 minutes | 0 |
+| `LinuxAccountCreated` | warning | A host has a new local account with a login shell, or a new member of a group such as sudo or adm | 0 |
+| `KeycloakAdminChange` | warning | Something changed through the admin API of Keycloak. keycloak-config-cli does this when a merge changes the realm | 1 |
+| `VaultRootTokenOrRekey` | critical | Someone started to make a root token of Vault or to change its unseal keys | 0 |
+| `SSHNewKeyUsed` | warning | An SSH login used a key that no login used in the 21 days before | 0 |
+| `SuricataMalwareTraffic` | critical | Suricata saw traffic of malware (command server, coin miner, exploit kit, answer of a host that was taken over) | 0 |
+| `SuricataExploitAttemptOnOwnApp` | warning | Suricata saw an exploit for software in use here (Plex, Minecraft, Immich, Keycloak and others), sent to a host here | 1 |
+| `DNSThreatDomainRepeated` | warning | One device asked 10 times in an hour for one name on the DNS blocklist `threats` | 0 |
 | `LogSourceSilent` | warning | A router, a Proxmox host, TrueNAS or a Windows server sent no line for 2 hours, while the other sources still send | 0 |
+| `WindowsLogChannelUnreadable` | warning | Alloy on a Windows server could not read one of its event logs for 10 minutes | 1 |
 
 The base rate is the number of times the alert would have fired on the logs
-of 2026-10-30 to 2026-11-28, which is all that Loki keeps. Each rule in
+of 2026-10-30 to 2026-11-28, which is all that Loki keeps. For
+`LinuxAccountCreated`, `KeycloakAdminChange`, `VaultRootTokenOrRekey`,
+`SSHNewKeyUsed`, the two Suricata alerts, `DNSThreatDomainRepeated` and
+`WindowsLogChannelUnreadable`, it is the logs of 2026-11-16 to 2026-12-14. Each rule in
 `rules.yaml` has a comment that tells why the alert is there and why its limit
 is what it is.
 
@@ -76,6 +87,7 @@ time: a host with hours of quiet makes a false alert.
 | VPN | syslog, `appname="charon-systemd"` | `IKE_SA <conn>[n] established between` | `EAP-MS-CHAPv2 verification failed`, `no EAP key found` | Successes only |
 | Windows | Loki push from Alloy, `job="windows"` | Not sent | 4625, 4771, 4776 | Yes (4625, 4771) |
 | Keycloak | pod log, `org.keycloak.events` | `type="LOGIN"` | `type="LOGIN_ERROR"` | Yes |
+| Immich | pod log, `namespace="immich"` | Not read | `Failed login attempt for user <user> from ip address <address>` | Yes |
 | Argo CD | pod log, `argocd-server` | `Web login successful`, `session.SessionService/Create` | `Create` with an error | No |
 | Grafana | pod log, warn level | Not logged | `Failed to authenticate request` | No |
 | Vault | pod log | Not logged | Not logged | No |

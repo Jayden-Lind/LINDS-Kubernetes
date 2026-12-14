@@ -1,0 +1,105 @@
+# promtool unit tests for the alerts on the ruler of Loki in ../alerts.yaml
+# (LokiRulerEvaluationFailing, LokiRulerStalled, LokiRulerHasNoRules).
+# Not a manifest, and not in the kustomization.
+# .github/scripts/test-rules.sh makes /tmp/alerts.rules.yaml and runs them.
+#
+# time() is the seconds since the start of the test.
+rule_files:
+  - /tmp/alerts.rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a ruler that works gives no alert
+    interval: 1m
+    input_series:
+      - series: 'loki_prometheus_rule_group_rules{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '8x120'
+      - series: 'loki_prometheus_rule_evaluation_failures_total{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '0x120'
+      # The group runs each minute.
+      - series: 'loki_prometheus_rule_group_last_evaluation_timestamp_seconds{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '0+60x120'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: LokiRulerEvaluationFailing
+      - eval_time: 2h
+        alertname: LokiRulerStalled
+      - eval_time: 2h
+        alertname: LokiRulerHasNoRules
+
+  - name: evaluations that fail for 15 minutes fire, for that group only
+    interval: 1m
+    input_series:
+      - series: 'loki_prometheus_rule_group_rules{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '8x120'
+      - series: 'loki_prometheus_rule_evaluation_failures_total{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '0x30 1+1x90'
+      - series: 'loki_prometheus_rule_evaluation_failures_total{rule_group="/rules/fake/backups.yaml;backups"}'
+        values: '0x120'
+      - series: 'loki_prometheus_rule_group_last_evaluation_timestamp_seconds{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '0+60x120'
+    alert_rule_test:
+      # The first failure is at minute 31. After 10 minutes: not yet.
+      - eval_time: 41m
+        alertname: LokiRulerEvaluationFailing
+      - eval_time: 50m
+        alertname: LokiRulerEvaluationFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              rule_group: /rules/fake/security.yaml;security-logins
+            exp_annotations:
+              summary: "Loki's ruler cannot evaluate the rule group /rules/fake/security.yaml;security-logins"
+
+  - name: one failed evaluation does not fire
+    interval: 1m
+    input_series:
+      - series: 'loki_prometheus_rule_evaluation_failures_total{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '0x30 1x90'
+      - series: 'loki_prometheus_rule_group_rules{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '8x120'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: LokiRulerEvaluationFailing
+      - eval_time: 50m
+        alertname: LokiRulerEvaluationFailing
+
+  - name: a group that stops running fires after 15 minutes without a run and 5 minutes more
+    interval: 1m
+    input_series:
+      - series: 'loki_prometheus_rule_group_rules{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '8x120'
+      # The last run is at minute 30.
+      - series: 'loki_prometheus_rule_group_last_evaluation_timestamp_seconds{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '0+60x30 1800x90'
+      # A group of 5 minutes that still runs.
+      - series: 'loki_prometheus_rule_group_last_evaluation_timestamp_seconds{rule_group="/rules/fake/security.yaml;security-log-sources"}'
+        values: '0x4 300x4 600x4 900x4 1200x4 1500x4 1800x4 2100x4 2400x4 2700x4 3000x4 3300x4 3600x4'
+    alert_rule_test:
+      - eval_time: 44m
+        alertname: LokiRulerStalled
+      - eval_time: 52m
+        alertname: LokiRulerStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              rule_group: /rules/fake/security.yaml;security-logins
+            exp_annotations:
+              summary: "Loki's ruler has not run the rule group /rules/fake/security.yaml;security-logins for 22m 0s"
+
+  - name: no rules loaded fires after 15 minutes, also when Loki gives no metrics
+    interval: 1m
+    input_series:
+      - series: 'loki_prometheus_rule_group_rules{rule_group="/rules/fake/security.yaml;security-logins"}'
+        values: '8x30 _x90'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: LokiRulerHasNoRules
+      - eval_time: 55m
+        alertname: LokiRulerHasNoRules
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Loki's ruler has no rules loaded"

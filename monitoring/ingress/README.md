@@ -128,6 +128,7 @@ certificate on purpose.
 | `IngressSiteServerErrors` | A site (`sn`) answered more than 20% of its requests with 5xx in 30 minutes, with at least 10 of them, for 15 minutes | warning, Discord with "resolved" |
 | `IngressAuthFailureBurst` | One client got 20 or more answers 401 or 403 from one site in 10 minutes | warning, discord-security |
 | `IngressMTLSPassedWithoutCertificate` | nginx-mtls served a request (2xx or 101) without a verified client certificate whose subject is in the allow map | critical, discord-security |
+| `IngressPublicClientOnInternalController` | A public address reached nginx-ingress, the controller that is not published to the internet | critical, discord-security |
 
 How often they would have fired in 30 days (2026-10-29 to 2026-11-28),
 measured on the real lines. The old format had no host, so the site is
@@ -142,6 +143,8 @@ guessed from the path:
   minutes was 4 (a browser with an expired Grafana session).
 - `IngressMTLSPassedWithoutCertificate`: cannot be measured, because the old
   format had no certificate result. It must never fire.
+- `IngressPublicClientOnInternalController`: 0 times in the 21 days to
+  2026-12-14. Each client of nginx-ingress had a private address.
 
 `NginxHighErrorRate` (monitoring/core/alerts.yaml) reads the controllers'
 latency histogram: only requests that reached a pod, 5% over 5 minutes, no
