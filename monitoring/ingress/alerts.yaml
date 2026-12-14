@@ -90,3 +90,29 @@ data:
                 a verified, allowed client certificate (certificate check:
                 "{{ $labels.cv }}"). The client-certificate gate is not
                 working.
+
+          # A public address reached the controller nginx-ingress. Of the
+          # two controllers, only nginx-ingress-mtls is published to the
+          # internet (the annotation public.linds.com.au/ports in
+          # applications/nginx-ingress-mtls.yaml); nginx-ingress is for the
+          # LAN, the VPN and the pods. A public address in its log means
+          # that a port forward, a route or a firewall rule now lets the
+          # internet in. The controller logs the real address of the
+          # client. Base rate: 0 (no public address in 21 days of its log).
+          - alert: IngressPublicClientOnInternalController
+            expr: |
+              sum by (sn, ip) (
+                count_over_time({namespace="nginx-ingress", container="nginx-ingress"} |= "{\"t\":"
+                  | json sn="sn", ip="ip"
+                  | ip!~`(?i)(::ffff:)?(10|127)[.].*|(::ffff:)?192[.]168[.].*|(::ffff:)?172[.](1[6-9]|2[0-9]|3[01])[.].*|(::ffff:)?169[.]254[.].*|::1|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*|`
+                [10m])
+              ) > 0
+            keep_firing_for: 30m
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                The public address {{ $labels.ip }} reached {{ $labels.sn }}
+                on nginx-ingress, the controller for the LAN. Something
+                publishes that controller to the internet.

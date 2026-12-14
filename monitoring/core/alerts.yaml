@@ -413,6 +413,38 @@ spec:
             summary: "Loki not ingesting log streams"
             description: "Loki has not ingested any new log streams for 10 minutes."
 
+        # The ruler of Loki runs every alert that reads logs: the security
+        # alerts (monitoring/security/, windows-security-alerts.yaml,
+        # router-vpn-alerts.yaml), the ingress alerts and the backup alerts.
+        # When it stops, none of them can fire, and nothing else tells.
+        # rule_group is "<file>;<group>".
+        - alert: LokiRulerEvaluationFailing
+          expr: sum by (rule_group) (increase(loki_prometheus_rule_evaluation_failures_total[15m])) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Loki's ruler cannot evaluate the rule group {{ $labels.rule_group }}"
+            description: "Evaluations of the group failed for 15 minutes, so its alerts cannot fire. The log of the pod loki-0 (container loki) names the rule and the error: a query that is not valid, or one that reads too much."
+
+        - alert: LokiRulerStalled
+          expr: time() - max by (rule_group) (loki_prometheus_rule_group_last_evaluation_timestamp_seconds) > 900
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Loki's ruler has not run the rule group {{ $labels.rule_group }} for {{ $value | humanizeDuration }}"
+            description: "Each group runs every 1 or 5 minutes. Its alerts cannot fire while it does not run. Look at the log of the pod loki-0 (container loki)."
+
+        - alert: LokiRulerHasNoRules
+          expr: (sum(loki_prometheus_rule_group_rules) or vector(0)) == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Loki's ruler has no rules loaded"
+            description: "No alert that reads logs can fire: all security alerts are among them. Either Loki is down, or the rules sidecar of the pod loki-0 did not write the ConfigMaps with the label loki_rule to the rules directory."
+
         - alert: PrometheusRuleEvaluationSlow
           expr: prometheus_rule_evaluation_duration_seconds{quantile="0.9"} > 0.1
           for: 10m

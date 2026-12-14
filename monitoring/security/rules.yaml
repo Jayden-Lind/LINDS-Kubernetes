@@ -72,9 +72,10 @@ data:
                 from {{ $labels.src }}, an address that is not private.
 
           # Many failed logins from one address in 10 minutes: password
-          # guessing against SSH, the Proxmox web interface and API, or
-          # Keycloak. The highest counts in the 29 days were 2 SSH failure
-          # lines and 1 Proxmox failure from one address. Base rate: 0.
+          # guessing against SSH, the Proxmox web interface and API,
+          # Keycloak, or Immich. The highest counts in the 29 days were 2
+          # SSH failure lines, 1 Proxmox failure and 1 Immich failure from
+          # one address. Base rate: 0.
           # - SSH: one guess writes one or two lines (a "Failed" or "Invalid
           #   user" line, then "Connection closed by ... [preauth]"), so 10
           #   lines are about five guesses.
@@ -83,6 +84,8 @@ data:
           #   listener (keycloak/keycloak.yaml). Keycloak locks an account
           #   for a while after 10 failures (realm/linds.yaml), so 5 failures
           #   come before the lock.
+          # - Immich: the server logs each failed password login with the
+          #   address ("Failed login attempt for user").
           - alert: LoginFailureBurst
             expr: |
               sum by (system, hostname, src) (
@@ -106,6 +109,13 @@ data:
                   | regexp `error="(?P<error>[^"]*)"`
                   | error=~"invalid_user_credentials|user_not_found|user_temporarily_disabled|user_disabled"
                   | label_format system="keycloak", hostname="keycloak"
+                [10m])
+              ) >= 5
+              or
+              sum by (system, hostname, src) (
+                count_over_time({namespace="immich"} |= "Failed login attempt for user"
+                  | regexp `from ip address (?:::ffff:)?(?P<src>[0-9A-Fa-f.:]+)`
+                  | label_format system="immich", hostname="immich"
                 [10m])
               ) >= 5
             # A slow attack can drop below the count for a minute. This keeps
@@ -170,6 +180,204 @@ data:
                 {{ $value }} failed domain logons for user accounts from
                 {{ $labels.client }} in 10 minutes. This is password guessing.
 
+          # A new local account that can log in, or a new member of a group
+          # that gives root or reads every log and password hash. useradd
+          # logs each new account with its shell; an account with the shell
+          # nologin or false is a service account of a package and is left
+          # out (2 in the 29 days, both "uuidd" from a package). LINDS-Ansible
+          # makes the one login account of a new host, so a new host gives
+          # this alert once. Base rate: 0.
+          - alert: LinuxAccountCreated
+            expr: |
+              sum by (hostname, account, what) (
+                count_over_time({job="syslog", appname="useradd"} |= "new user: "
+                  | regexp `new user: name=(?P<account>[^,]+),.* shell=(?P<shell>[^,]+)`
+                  | shell!~".*/(nologin|false)"
+                  | label_format what="a new account with the shell {{.shell}}"
+                [10m])
+              ) > 0
+              or
+              sum by (hostname, account, what) (
+                count_over_time({job="syslog", appname=~"usermod|gpasswd"}
+                  |~ `add '[^']+' to group '(sudo|root|adm|wheel|docker|lxd|shadow|disk)'|user \S+ added by \S+ to group (sudo|root|adm|wheel|docker|lxd|shadow|disk)`
+                  | regexp `add '(?P<account>[^']+)' to group '(?P<grp>[^']+)'`
+                  | regexp `user (?P<account>\S+) added by \S+ to group (?P<grp>\S+)`
+                  | label_format what="a new member of the group {{.grp}}"
+                [10m])
+              ) > 0
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.hostname }} has {{ $labels.what }}:
+                {{ $labels.account }}.
+
+          # A change through the admin API or the admin console of Keycloak:
+          # a user, a credential, a client, a role, an identity provider.
+          # Keycloak gives the logins of Argo CD, Grafana and the other
+          # sites, so a new user or a changed redirect address of a client
+          # is a way in. The realm in the alert is the one the administrator
+          # logged in to. keycloak-config-cli (apps/keycloak/) also uses the
+          # admin API: when a merge changes realm/linds.yaml, it applies the
+          # change and this alert comes once. An alert with no such merge
+          # is a person. Base rate: 1 (11 changes by keycloak-config-cli in
+          # one run on 2026-11-28).
+          - alert: KeycloakAdminChange
+            expr: |
+              sum by (realm) (
+                count_over_time({namespace="keycloak", container="keycloak"} |= "org.keycloak.events" |= "operationType="
+                  | regexp `realmName="(?P<realm>[^"]*)"`
+                [10m])
+              ) > 0
+            # The changes of one sitting are one alert, and one message.
+            keep_firing_for: 30m
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                An administrator of the Keycloak realm {{ $labels.realm }}
+                made {{ $value }} changes through the admin API in 10
+                minutes. The dashboard "Access and logins", Keycloak, shows
+                them.
+
+          # Someone started to make a new root token of Vault, or to change
+          # its unseal keys. Each needs the unseal key.
+          # Vault has no audit device, so its log does not show logins or
+          # reads, but it does show these two operations. Nothing here does
+          # them in normal work. Base rate: 0.
+          - alert: VaultRootTokenOrRekey
+            expr: |
+              sum by (namespace, what) (
+                count_over_time({namespace="vault", container="vault"} |~ "core: (root generation|rekey) "
+                  | regexp `core: (?P<what>root generation \w+|rekey \w+)`
+                [10m])
+              ) > 0
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                Vault logged "{{ $labels.what }}": someone makes a new root
+                token or changes the unseal keys.
+
+      # A login with something that was not seen before. Each rule compares
+      # the last 10 minutes with the 21 days before, so it reads 21 days of
+      # one kind of line: every 5 minutes is enough.
+      - name: security-first-seen
+        interval: 5m
+        rules:
+          # An SSH login with a key that no login used in the 21 days before.
+          # sshd logs the fingerprint of the key of each login. Three keys
+          # made all 2,230 logins of the 29 days, and the one used least
+          # had gaps of 9 and 12 days. A new key in authorized_keys, or a
+          # key that an attacker added, shows here on its first login.
+          # A new key of your own gives this alert once. Base rate: 0.
+          - alert: SSHNewKeyUsed
+            expr: |
+              (
+                sum by (hostname, user, src, key) (
+                  count_over_time({job="syslog", appname=~"sshd.*"} |= "Accepted publickey"
+                    | regexp `Accepted publickey for (?P<user>\S+) from (?P<src>\S+) port \d+ ssh2: \S+ (?P<key>SHA256:\S+)`
+                  [10m])
+                ) > 0
+              )
+              unless on (key)
+              sum by (key) (
+                count_over_time({job="syslog", appname=~"sshd.*"} |= "Accepted publickey"
+                  | regexp `Accepted publickey for \S+ from \S+ port \d+ ssh2: \S+ (?P<key>SHA256:\S+)`
+                [21d] offset 10m)
+              )
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.user }} logged in to {{ $labels.hostname }} over SSH
+                from {{ $labels.src }} with a key that no login used in the
+                last 21 days: {{ $labels.key }}.
+
+      # What the network sees: the Suricata of each router (job="suricata",
+      # one JSON line for each event) and the DNS blocklists of Unbound.
+      # Suricata gives about 850 alerts a day, most of them scanners that it
+      # blocks or that find nothing, so these rules read only the few kinds
+      # that need a person.
+      - name: security-network
+        interval: 1m
+        rules:
+          # Suricata saw traffic of malware: a check-in to a command server,
+          # a coin miner, an exploit kit, or the answer of a host that was
+          # taken over. These signatures match what an infected device sends
+          # or receives, not what a scanner on the internet tries, so the
+          # address in the alert is a device to look at. Base rate: 0.
+          - alert: SuricataMalwareTraffic
+            expr: |
+              sum by (hostname, signature, src) (
+                count_over_time({job="suricata", event_type="alert"}
+                  | json signature="alert.signature", category="alert.category", src="src_ip"
+                  | signature=~"ET (MALWARE|CNC|COINMINER|EXPLOIT_KIT|ATTACK_RESPONSE|MOBILE_MALWARE|TROJAN|WORM|BOTCC) .*" or category=~"Malware Command and Control Activity Detected|Domain Observed Used for C2 Detected|Crypto Currency Mining Activity Detected|Exploit Kit Activity Detected|Targeted Malicious Activity was Detected|Successful (Administrator|User) Privilege Gain"
+                [10m])
+              ) > 0
+            keep_firing_for: 30m
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                Suricata on {{ $labels.hostname }} saw malware traffic from
+                {{ $labels.src }}: {{ $labels.signature }}.
+
+          # An exploit for software that runs here, sent to a host here.
+          # Scanners try exploits for hundreds of products each day; this
+          # rule reads only the signatures that name a product in use, so
+          # the question is always the same: is that product patched? The
+          # label action tells if Suricata let the request through
+          # (allowed) or not (blocked). Base rate: 1 (two signatures for
+          # one product, from one address, in two minutes).
+          - alert: SuricataExploitAttemptOnOwnApp
+            expr: |
+              sum by (hostname, signature, dest, action) (
+                count_over_time({job="suricata", event_type="alert"}
+                  | json signature="alert.signature", action="alert.action", dest="dest_ip"
+                  | signature=~"(?i)ET (EXPLOIT|WEB_SPECIFIC_APPS|WEB_SERVER|ATTACK_RESPONSE) .*(plex|minecraft|log4j|immich|home.?assistant|keycloak|grafana|argo ?cd|hashicorp|kubernetes|kubelet|ingress.nginx|qbittorrent|sonarr|radarr|proxmox|truenas|unifi|strongswan).*"
+                [10m])
+              ) > 0
+            keep_firing_for: 30m
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                Suricata on {{ $labels.hostname }} saw an exploit for software
+                in use here, sent to {{ $labels.dest }}
+                ({{ $labels.action }}): {{ $labels.signature }}. Make sure
+                that the software has the fix.
+
+          # One device asked 10 times in an hour for a name on the blocklist
+          # "threats" (malware, phishing and scams: the list
+          # hagezi-tif-medium in LINDS-Ansible roles/router/README.md).
+          # Unbound refuses the name, and
+          # malware that cannot reach its server asks again and again. One
+          # or two questions are a link in a web page or an app with an
+          # advertising library: the most in one hour in the 29 days was 6.
+          # Base rate: 0.
+          - alert: DNSThreatDomainRepeated
+            expr: |
+              sum by (hostname, client, name) (
+                count_over_time({job="syslog", appname="unbound"} |= "rpz: applied [threats]"
+                  | regexp `rpz-nxdomain (?P<client>[0-9a-fA-F.:]+)@\d+ (?P<name>\S+) `
+                [1h])
+              ) >= 10
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.client }} asked {{ $labels.hostname }} {{ $value }}
+                times in an hour for {{ $labels.name }}, a name on the
+                blocklist "threats".
+
       # A host that stops sending logs. Then the other rules cannot see it,
       # so this is an alert on its own. These sources sent a line at least
       # every hour on each of the 29 days (the longest gap was 1.0 hours);
@@ -213,3 +421,27 @@ data:
                 Loki for 2 hours. The alerts on its logs cannot fire. No
                 message comes when it starts again: see the dashboard
                 "Security overview", Log sources.
+
+          # Alloy on a Windows server cannot read one of the event logs, and
+          # writes an error to the Application log every 3 seconds. The
+          # other logs still come, so LogSourceSilent does not fire, but
+          # the rules on that log cannot. This happened on 2026-12-14: an
+          # update of the Defender platform made the Defender log new, and
+          # Alloy did not open it again. To repair it, restart the service
+          # Alloy on the server. Base rate: 1 (that day).
+          - alert: WindowsLogChannelUnreadable
+            expr: |
+              sum by (hostname, log) (
+                count_over_time({job="windows", channel="Application"} |= "loki.source.windowsevent" |= "level=error"
+                  | regexp `component_id=loki\.source\.windowsevent\.(?P<log>[a-z0-9_]+)`
+                [10m])
+              ) >= 20
+            for: 10m
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                Alloy on {{ $labels.hostname }} has not read the event log
+                {{ $labels.log }} for 10 minutes. The alerts on that log
+                cannot fire. Restart the service Alloy on the server.
