@@ -126,7 +126,7 @@ spec:
         datacenter: linds
       containers:
         - name: radarr
-          image: linuxserver/radarr:latest@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
+          image: linuxserver/radarr:latest@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
           resources:
             requests:
               cpu: 50m
@@ -337,7 +337,7 @@ spec:
         datacenter: linds
       containers:
         - name: bazarr
-          image: linuxserver/bazarr:latest@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada
+          image: linuxserver/bazarr:latest@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
           resources:
             requests:
               cpu: 50m
