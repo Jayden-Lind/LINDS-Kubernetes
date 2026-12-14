@@ -264,7 +264,8 @@ data:
 
       # A login with something that was not seen before. Each rule compares
       # the last 10 minutes with the 21 days before, so it reads 21 days of
-      # one kind of line: every 5 minutes is enough.
+      # one kind of line: every 5 minutes is enough. Loki keeps 30 days, so
+      # 21 days is near the longest look-back that works.
       - name: security-first-seen
         interval: 5m
         rules:
@@ -297,6 +298,201 @@ data:
                 {{ $labels.user }} logged in to {{ $labels.hostname }} over SSH
                 from {{ $labels.src }} with a key that no login used in the
                 last 21 days: {{ $labels.key }}.
+
+          # An SSH login to a host as a user that did not log in to that host
+          # in the 21 days before. Each host here has one login user, so a
+          # second one is a new account, or root where root does not log
+          # in. A host with no SSH login at all in the 21 days (a new VM) is
+          # left out: LinuxAccountCreated tells about its account. Base
+          # rate: 1 (root on one VM, 2026-11-22).
+          - alert: SSHNewUserOnHost
+            expr: |
+              (
+                sum by (hostname, user, src) (
+                  count_over_time({job="syslog", appname=~"sshd.*"} |= "Accepted "
+                    | regexp `Accepted \S+ for (?P<user>\S+) from (?P<src>\S+) port`
+                  [10m])
+                ) > 0
+              )
+              unless on (hostname, user)
+              sum by (hostname, user) (
+                count_over_time({job="syslog", appname=~"sshd.*"} |= "Accepted "
+                  | regexp `Accepted \S+ for (?P<user>\S+) from`
+                [21d] offset 10m)
+              )
+              and on (hostname)
+              sum by (hostname) (
+                count_over_time({job="syslog", appname=~"sshd.*"} |= "Accepted " [21d] offset 1d)
+              )
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.user }} logged in to {{ $labels.hostname }} over SSH
+                from {{ $labels.src }}. This user did not log in to this host
+                in the last 21 days.
+
+          # sudo ran a command for a user that did not use sudo on that host
+          # in the 21 days before. One user uses sudo here (and the Proxmox
+          # hosts and TrueNAS use root, with no sudo). A second user is a
+          # new account in the group sudo, or a service account that now
+          # has a sudoers rule. A new host is left out, as above. Base
+          # rate: 0.
+          - alert: SudoNewUser
+            expr: |
+              (
+                sum by (hostname, user) (
+                  count_over_time({job="syslog", appname="sudo"} |= "COMMAND="
+                    | regexp `(?P<user>\S+) :\s+(TTY|PWD)=`
+                  [10m])
+                ) > 0
+              )
+              unless on (hostname, user)
+              sum by (hostname, user) (
+                count_over_time({job="syslog", appname="sudo"} |= "COMMAND="
+                  | regexp `(?P<user>\S+) :\s+(TTY|PWD)=`
+                [21d] offset 10m)
+              )
+              and on (hostname)
+              sum by (hostname) (
+                count_over_time({job="syslog", appname="sudo"} |= "COMMAND=" [21d] offset 1d)
+              )
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.user }} used sudo on {{ $labels.hostname }}. This
+                user did not use sudo on this host in the last 21 days.
+
+          # A login to the web interface or the API of Proxmox as a user or
+          # an API token that did not log in to that host in the 21 days
+          # before. One user logged in to each host in the 29 days (911
+          # logins). Base rate: 0.
+          - alert: ProxmoxNewUserLogin
+            expr: |
+              (
+                sum by (hostname, user) (
+                  count_over_time({job="syslog", appname="pvedaemon"} |= "successful auth for user"
+                    | regexp `successful auth for user '(?P<user>[^']+)'`
+                  [10m])
+                ) > 0
+              )
+              unless on (hostname, user)
+              sum by (hostname, user) (
+                count_over_time({job="syslog", appname="pvedaemon"} |= "successful auth for user"
+                  | regexp `successful auth for user '(?P<user>[^']+)'`
+                [21d] offset 10m)
+              )
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.user }} logged in to Proxmox on
+                {{ $labels.hostname }}. This user did not log in there in the
+                last 21 days.
+
+      # What a Linux host tells about itself in syslog: cron, the console
+      # and the kernel. Every host that sends syslog sends all of it
+      # (LINDS-Ansible: the roles common, proxmox_base, router and truenas),
+      # so these rules need nothing new on a host.
+      - name: security-linux-hosts
+        interval: 1m
+        rules:
+          # cron read a changed crontab. cron logs RELOAD when a file in
+          # /etc/cron.d, /etc/crontab or the crontab of a user changes, and
+          # crontab logs REPLACE when a user installs one. A cron job is a
+          # common way to stay on a host. Two files are left out, because
+          # an application writes them: /etc/cron.d/vzdump (Proxmox, at
+          # each change of a backup job: 13 times in the 29 days) and
+          # /etc/cron.d/middlewared (TrueNAS). Base rate: 0.
+          - alert: CronChanged
+            expr: |
+              sum by (hostname, what) (
+                count_over_time({job="syslog", appname=~"(?i)cron|crond|crontab"} |~ `\) (RELOAD|REPLACE) \(`
+                  !~ `RELOAD \(/etc/cron\.d/(vzdump|middlewared)\)`
+                  | regexp `\((?P<owner>[^)]*)\) (?P<verb>RELOAD|REPLACE) \((?P<file>[^)]*)\)`
+                  | label_format what="{{.verb}} {{.file}}"
+                [10m])
+              ) > 0
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                A crontab changed on {{ $labels.hostname }}: cron logged
+                "{{ $labels.what }}".
+
+          # A login on the console of a host: the screen of the server, the
+          # console of the VM in Proxmox, or the remote console of the BMC.
+          # It needs a password and no SSH key, so the SSH rules do not see
+          # it. No host had one in the 29 days. Base rate: 0.
+          - alert: ConsoleLogin
+            expr: |
+              sum by (hostname, user) (
+                count_over_time({job="syslog", appname="login"} |~ `session opened for user|LOGIN ON`
+                  | regexp `session opened for user (?P<user>[^ (]+)`
+                  | regexp `LOGIN ON \S+ BY (?P<user>\S+)`
+                [10m])
+              ) > 0
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                {{ $labels.user }} logged in on the console of
+                {{ $labels.hostname }}.
+
+          # AppArmor stopped a program that it confines: the program tried
+          # something that its profile does not allow. For a network
+          # service (unbound, chronyd, kea, charon) this is what a
+          # successful exploit looks like when it starts a shell or reads a
+          # file. Five profiles are left out because they make denials in
+          # normal work: swanctl (5,600 a day on each router, capability
+          # sys_admin), who, systemd-detect-virt, unconfined and tcpdump.
+          # On a host that runs auditd, the denial comes from audisp-syslog
+          # and not from the kernel log. Base rate: 0.
+          - alert: AppArmorDenied
+            expr: |
+              sum by (hostname, profile, operation) (
+                count_over_time({job="syslog", appname=~"kernel|audisp-syslog"} |= `apparmor="DENIED"`
+                  | regexp `operation="(?P<operation>[^"]+)"`
+                  | regexp `profile="(?P<profile>[^"]+)"`
+                  | profile!~"/usr/sbin/swanctl|who|systemd-detect-virt|unconfined|tcpdump"
+                [10m])
+              ) > 0
+            keep_firing_for: 30m
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                AppArmor on {{ $labels.hostname }} denied
+                {{ $labels.operation }} to the profile {{ $labels.profile }}.
+
+          # The kernel loaded a module that has no valid signature, or that
+          # is not part of the kernel tree. The modules of a distribution
+          # kernel are signed, so this is a module that someone built: a
+          # rootkit is one. spl and zfs are left out: TrueNAS loads them
+          # this way at each start. Base rate: 0.
+          - alert: KernelModuleNotSigned
+            expr: |
+              sum by (hostname, module) (
+                count_over_time({job="syslog", appname="kernel"} |~ "module verification failed|loading out-of-tree module"
+                  | regexp `(?P<module>[A-Za-z0-9_-]+): (module verification failed|loading out-of-tree module)`
+                  | module!~"spl|zfs"
+                [10m])
+              ) > 0
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                The kernel of {{ $labels.hostname }} loaded the module
+                {{ $labels.module }}, which is not signed or not from the
+                kernel tree.
 
       # What the network sees: the Suricata of each router (job="suricata",
       # one JSON line for each event) and the DNS blocklists of Unbound.
