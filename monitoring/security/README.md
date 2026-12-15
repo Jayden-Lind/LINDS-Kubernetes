@@ -57,6 +57,13 @@ the receiver `discord-security`, one time, with no "resolved" message.
 | `KeycloakAdminChange` | warning | Something changed through the admin API of Keycloak. keycloak-config-cli does this when a merge changes the realm | 1 |
 | `VaultRootTokenOrRekey` | critical | Someone started to make a root token of Vault or to change its unseal keys | 0 |
 | `SSHNewKeyUsed` | warning | An SSH login used a key that no login used in the 21 days before | 0 |
+| `SSHNewUserOnHost` | warning | An SSH login to a host as a user that did not log in to it in the 21 days before | 1 |
+| `SudoNewUser` | warning | sudo ran a command for a user that did not use sudo on that host in the 21 days before | 0 |
+| `ProxmoxNewUserLogin` | warning | A login to Proxmox as a user or an API token that did not log in to that host in the 21 days before | 0 |
+| `CronChanged` | warning | cron read a changed crontab (not the two files that Proxmox and TrueNAS write) | 0 |
+| `ConsoleLogin` | warning | A login on the console of a host, not over SSH | 0 |
+| `AppArmorDenied` | warning | AppArmor stopped a confined program (not the five profiles that make denials in normal work) | 0 |
+| `KernelModuleNotSigned` | critical | The kernel loaded a module with no valid signature (not spl and zfs) | 0 |
 | `SuricataMalwareTraffic` | critical | Suricata saw traffic of malware (command server, coin miner, exploit kit, answer of a host that was taken over) | 0 |
 | `SuricataExploitAttemptOnOwnApp` | warning | Suricata saw an exploit for software in use here (Plex, Minecraft, Immich, Keycloak and others), sent to a host here | 1 |
 | `DNSThreatDomainRepeated` | warning | One device asked 10 times in an hour for one name on the DNS blocklist `threats` | 0 |
@@ -66,8 +73,9 @@ the receiver `discord-security`, one time, with no "resolved" message.
 The base rate is the number of times the alert would have fired on the logs
 of 2026-10-30 to 2026-11-28, which is all that Loki keeps. For
 `LinuxAccountCreated`, `KeycloakAdminChange`, `VaultRootTokenOrRekey`,
-`SSHNewKeyUsed`, the two Suricata alerts, `DNSThreatDomainRepeated` and
-`WindowsLogChannelUnreadable`, it is the logs of 2026-11-16 to 2026-12-14. Each rule in
+`SSHNewKeyUsed`, the two Suricata alerts, `DNSThreatDomainRepeated`,
+`WindowsLogChannelUnreadable` and the seven alerts from `SSHNewUserOnHost` to
+`KernelModuleNotSigned`, it is the logs of 2026-11-16 to 2026-12-14. Each rule in
 `rules.yaml` has a comment that tells why the alert is there and why its limit
 is what it is.
 
