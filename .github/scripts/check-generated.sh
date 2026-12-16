@@ -16,6 +16,7 @@ generated=(
   monitoring/probes/scrape-configs.yaml
   monitoring/probes/dashboard.yaml
   monitoring/security/security-access-dashboard.yaml
+  monitoring/security/security-commands-dashboard.yaml
   monitoring/security/security-overview-dashboard.yaml
   monitoring/core/dns-blocking-dashboard.yaml
   monitoring/core/suricata-dashboard.yaml

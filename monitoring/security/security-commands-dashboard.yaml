@@ -1,0 +1,1678 @@
+---
+# Grafana dashboard "Commands" (folder Security, uid security-commands).
+# The Grafana dashboard sidecar reads it (label grafana_dashboard).
+#
+# GENERATED. Edit dashboards.py and make this file again:
+#   python3 monitoring/security/dashboards.py
+#
+# See monitoring/security/README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: security-commands-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: Security
+data:
+  security-commands.json: |
+    {
+      "uid": "security-commands",
+      "title": "Commands",
+      "description": "Each command that a login session started on a Linux host, from the audit records (auditd). Source: LINDS-Kubernetes monitoring/security/.",
+      "tags": [
+        "security",
+        "commands",
+        "auditd",
+        "linux"
+      ],
+      "timezone": "browser",
+      "editable": true,
+      "graphTooltip": 1,
+      "schemaVersion": 39,
+      "refresh": "5m",
+      "time": {
+        "from": "now-24h",
+        "to": "now"
+      },
+      "annotations": {
+        "list": []
+      },
+      "links": [
+        {
+          "title": "Security overview",
+          "type": "link",
+          "url": "/d/security-overview",
+          "icon": "dashboard",
+          "keepTime": true
+        },
+        {
+          "title": "Access and logins",
+          "type": "link",
+          "url": "/d/security-access",
+          "icon": "dashboard",
+          "keepTime": true
+        },
+        {
+          "title": "All commands, all sessions",
+          "type": "link",
+          "icon": "dashboard",
+          "url": "/d/security-commands?var-host=$__all&var-user=.*&var-ses=.*&var-exe=.*&var-search=.*",
+          "keepTime": true
+        }
+      ],
+      "templating": {
+        "list": [
+          {
+            "name": "host",
+            "label": "Host",
+            "type": "query",
+            "datasource": {
+              "type": "loki",
+              "uid": "loki"
+            },
+            "description": "The Linux host. The list has each host that sends audit records.",
+            "query": {
+              "label": "hostname",
+              "refId": "LokiVariableQueryEditor-VariableQuery",
+              "stream": "{job=\"syslog\", appname=\"audisp-syslog\"}",
+              "type": 1
+            },
+            "definition": "label_values({job=\"syslog\", appname=\"audisp-syslog\"}, hostname)",
+            "refresh": 2,
+            "sort": 1,
+            "multi": true,
+            "includeAll": true,
+            "allValue": ".+",
+            "current": {
+              "text": "All",
+              "value": "$__all"
+            },
+            "options": []
+          },
+          {
+            "name": "user",
+            "label": "Login user",
+            "description": "The user that logged in, as a regular expression (not case-sensitive). It stays the same after sudo or su.",
+            "type": "textbox",
+            "query": ".*",
+            "current": {
+              "text": ".*",
+              "value": ".*"
+            },
+            "options": []
+          },
+          {
+            "name": "ses",
+            "label": "Session",
+            "description": "The audit session number, as a regular expression. Example: 12|15 for two sessions. A link in \"Login sessions\" sets it.",
+            "type": "textbox",
+            "query": ".*",
+            "current": {
+              "text": ".*",
+              "value": ".*"
+            },
+            "options": []
+          },
+          {
+            "name": "exe",
+            "label": "Program",
+            "description": "The path of the program, as a regular expression. Example: .*/curl for curl in any directory.",
+            "type": "textbox",
+            "query": ".*",
+            "current": {
+              "text": ".*",
+              "value": ".*"
+            },
+            "options": []
+          },
+          {
+            "name": "search",
+            "label": "Text in the command",
+            "description": "Text in the command line, as a regular expression (not case-sensitive). It applies to the two tables of commands.",
+            "type": "textbox",
+            "query": ".*",
+            "current": {
+              "text": ".*",
+              "value": ".*"
+            },
+            "options": []
+          }
+        ]
+      },
+      "panels": [
+        {
+          "type": "row",
+          "id": 1,
+          "title": "Commands in the time range",
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 1
+          },
+          "collapsed": false,
+          "panels": []
+        },
+        {
+          "type": "stat",
+          "id": 2,
+          "title": "Commands",
+          "description": "Programs that login sessions started.",
+          "gridPos": {
+            "x": 0,
+            "y": 1,
+            "w": 3,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range]))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              }
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false,
+            "text": {}
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "0",
+              "decimals": null,
+              "mappings": [],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "links": []
+        },
+        {
+          "type": "stat",
+          "id": 3,
+          "title": "Login sessions",
+          "description": "Sessions that started one command or more. A session is one login: the audit session number (ses) on one host. A cron job of a user is a session too.",
+          "gridPos": {
+            "x": 3,
+            "y": 1,
+            "w": 3,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "count(sum by (hostname, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              }
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false,
+            "text": {}
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "0",
+              "decimals": null,
+              "mappings": [],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "links": []
+        },
+        {
+          "type": "stat",
+          "id": 4,
+          "title": "As root",
+          "description": "Commands that ran as root (the effective user): a root login, or sudo.",
+          "gridPos": {
+            "x": 6,
+            "y": 1,
+            "w": 3,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | runas=\"root\" [$__range]))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              }
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false,
+            "text": {}
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "0",
+              "decimals": null,
+              "mappings": [],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "links": []
+        },
+        {
+          "type": "stat",
+          "id": 5,
+          "title": "Hosts",
+          "description": "Hosts that sent a command.",
+          "gridPos": {
+            "x": 9,
+            "y": 1,
+            "w": 3,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "count(sum by (hostname) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              }
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false,
+            "text": {}
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "0",
+              "decimals": null,
+              "mappings": [],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "value": null,
+                    "color": "text"
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "links": []
+        },
+        {
+          "type": "text",
+          "id": 6,
+          "title": "",
+          "gridPos": {
+            "x": 12,
+            "y": 1,
+            "w": 12,
+            "h": 4
+          },
+          "options": {
+            "mode": "markdown",
+            "content": "Each program that a **login session** started on a Linux host (SSH, the console, and what the\nsession started, also after `sudo`). The audit rule `exec` of the Ansible role `linux_audit` records them; only\na host with `linux_audit_log_commands` on sends them.\n\n**Not here:** a program that a service or a timer started. It has no login session. A shell built-in (`cd`,\n`export`) is not a program."
+          }
+        },
+        {
+          "type": "timeseries",
+          "id": 7,
+          "title": "Commands by host",
+          "description": "Commands on each host. An Ansible run is a tall bar: it starts some thousands of programs on a host.",
+          "gridPos": {
+            "x": 0,
+            "y": 5,
+            "w": 8,
+            "h": 7
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (hostname) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__auto]))",
+              "legendFormat": "{{hostname}}",
+              "queryType": "range",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              }
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "decimals": null,
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 0,
+                "barWidthFactor": 0.8,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                },
+                "axisSoftMax": 5
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jd-router-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "linds-router-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d95926"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jd-proxmox-02"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#199e70"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "linds-proxmox-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#c98500"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "JD-Torrent-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d55181"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "LINDS-Torrent-02"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0ca30c"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "LINDS-Plex-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#9085e9"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "linds-truenas-01.linds.com.au"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e66767"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jd-dc-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "linds-dc"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d95926"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jd-fs-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#199e70"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "linds-dc2"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#c98500"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "jd-jump-01"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e66767"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "type": "timeseries",
+          "id": 8,
+          "title": "Commands by user",
+          "description": "Commands of each login user. The login user stays the same after sudo.",
+          "gridPos": {
+            "x": 8,
+            "y": 5,
+            "w": 8,
+            "h": 7
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (user) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__auto]))",
+              "legendFormat": "{{user}}",
+              "queryType": "range",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              }
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "decimals": null,
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 0,
+                "barWidthFactor": 0.8,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                },
+                "axisSoftMax": 5
+              }
+            },
+            "overrides": []
+          },
+          "links": []
+        },
+        {
+          "type": "table",
+          "id": 9,
+          "title": "Programs",
+          "description": "The programs that ran most. Select a program to see only its commands.",
+          "gridPos": {
+            "x": 16,
+            "y": 5,
+            "w": 8,
+            "h": 7
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "topk(25, sum by (exe) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "exe": "Program",
+                  "Value #A": "Commands"
+                },
+                "indexByName": {
+                  "exe": 0,
+                  "Value #A": 1
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Commands",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true,
+            "footer": {
+              "show": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "align": "left",
+                "filterable": true
+              },
+              "noValue": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Commands"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 110
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic",
+                      "valueDisplayMode": "text"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Program"
+                },
+                "properties": [
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "The commands of this program",
+                        "url": "/d/security-commands?var-exe=${__data.fields.Program}&${host:queryparam}&${user:queryparam}&${ses:queryparam}&${search:queryparam}&${__url_time_range}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "type": "row",
+          "id": 10,
+          "title": "Sessions and new programs",
+          "gridPos": {
+            "x": 0,
+            "y": 12,
+            "w": 24,
+            "h": 1
+          },
+          "collapsed": false,
+          "panels": []
+        },
+        {
+          "type": "table",
+          "id": 11,
+          "title": "Login sessions",
+          "description": "One row for each login session: the 200 with the most commands, the largest first. \"Commands\" is the number of programs that the session started. Select the session number to see its commands: the link sets the host, the session and the time range of the session. A cron job of a user is a session too. Loki makes one series for each session: if the panel shows \"maximum number of series\", select fewer hosts or a shorter time range.",
+          "gridPos": {
+            "x": 0,
+            "y": 13,
+            "w": 14,
+            "h": 9
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "expr": "min_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `msg=audit\\((?P<t>\\d+).* tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | unwrap t [$__range]) by (hostname, user, ses) * 1000 and on (hostname, user, ses) topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "expr": "max_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `msg=audit\\((?P<t>\\d+).* tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | unwrap t [$__range]) by (hostname, user, ses) * 1000 and on (hostname, user, ses) topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "hostname": "Host",
+                  "user": "Login user",
+                  "ses": "Session",
+                  "Value #B": "First command",
+                  "Value #C": "Last command",
+                  "Value #A": "Commands"
+                },
+                "indexByName": {
+                  "hostname": 0,
+                  "user": 1,
+                  "ses": 2,
+                  "Value #B": 3,
+                  "Value #C": 4,
+                  "Value #A": 5
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Commands",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true,
+            "footer": {
+              "show": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "align": "left",
+                "filterable": true
+              },
+              "noValue": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Commands"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 110
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic",
+                      "valueDisplayMode": "text"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "First command|Last command"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeAsLocal"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 182
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Session"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 110
+                  },
+                  {
+                    "id": "unit",
+                    "value": "string"
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "The commands of this session",
+                        "url": "/d/security-commands?var-host=${__data.fields.Host}&var-ses=${__data.fields.Session}&var-user=.*&var-exe=.*&var-search=.*&from=${__data.fields[\"First command\"].numeric}&to=${__data.fields[\"Last command\"].numeric}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Host"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 150
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Login user"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 120
+                  }
+                ]
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "type": "table",
+          "id": 12,
+          "title": "Programs not seen before",
+          "description": "Programs that ran on a host in the time range and did not run there in the 14 days before it. The filters above do not apply to the 14 days. A host shows all its programs here until it has 14 days of commands in Loki.",
+          "gridPos": {
+            "x": 14,
+            "y": 13,
+            "w": 10,
+            "h": 9
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "sum by (hostname, exe) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])) unless on (hostname, exe) sum by (hostname, exe) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` [14d] offset $__range))",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "hostname": "Host",
+                  "exe": "Program",
+                  "Value #A": "Commands"
+                },
+                "indexByName": {
+                  "hostname": 0,
+                  "exe": 1,
+                  "Value #A": 2
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Commands",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true,
+            "footer": {
+              "show": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "align": "left",
+                "filterable": true
+              },
+              "noValue": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Commands"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 110
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic",
+                      "valueDisplayMode": "text"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Host"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 150
+                  }
+                ]
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "type": "row",
+          "id": 13,
+          "title": "Each command",
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 24,
+            "h": 1
+          },
+          "collapsed": false,
+          "panels": []
+        },
+        {
+          "type": "table",
+          "id": 14,
+          "title": "Commands",
+          "description": "Each command, newest first: who started it and the full command line. \"Login user\" is the user that logged in; \"Ran as\" is the user after sudo or su. \"Parent\" is the PID of the program that started this one. The panel reads the newest 5000 commands of the selected hosts in the time range, then applies the other filters. For older commands, make the time range shorter or open a session from \"Login sessions\".",
+          "gridPos": {
+            "x": 0,
+            "y": 23,
+            "w": 24,
+            "h": 16
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "{job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `msg=audit\\((?P<t>\\d+)\\.(?P<ms>\\d+):(?P<serial>\\d+)\\).* ppid=(?P<ppid>\\d+) pid=(?P<pid>\\d+) .* tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | label_format ev=\"{{.hostname}} {{.t}}.{{.ms}}:{{.serial}}\" | line_format \"{{.exe}}\" | keep ev, hostname, user, runas, ses, tty, pid, ppid, exe",
+              "queryType": "range",
+              "maxLines": 5000,
+              "direction": "backward"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "{job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=EXECVE\" | regexp `msg=audit\\((?P<t>\\d+)\\.(?P<ms>\\d+):(?P<serial>\\d+)\\): argc=\\d+ (?P<args>.*)` | line_format `{{ range $n, $arg := fromJson (printf \"[%s]\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=([0-9A-F]+)\" (regexReplaceAll \" a\\\\d+_len=\\\\d+\" (printf \" %s\" (replace \"\\\\\" \"\\\\\\\\\" .args)) \"\") \" a0=\\\"~hex~${2}\\\"\") \",\" | trimPrefix \",\")) }}{{ if $n }} {{ end }}{{ if hasPrefix \"~hex~\" $arg }}{{ regexReplaceAll \"([0-9A-F]{2})\" (trimPrefix \"~hex~\" $arg) \"%${1}\" | urldecode }}{{ else }}{{ $arg }}{{ end }}{{ end }}` | line_format `{{ regexReplaceAll \"\\\\s*\\\\n\\\\s*\" __line__ \" ⏎ \" }}` |~ `(?i)$search` | label_format ev=\"{{.hostname}} {{.t}}.{{.ms}}:{{.serial}}\" | keep ev",
+              "queryType": "range",
+              "maxLines": 5000,
+              "direction": "backward"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "source": "labels",
+                "format": "json",
+                "replace": false,
+                "keepTime": false
+              }
+            },
+            {
+              "id": "joinByField",
+              "options": {
+                "byField": "ev",
+                "mode": "inner"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time 1",
+                    "hostname",
+                    "user",
+                    "runas",
+                    "ses",
+                    "tty",
+                    "pid",
+                    "ppid",
+                    "exe",
+                    "Line 2"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "indexByName": {
+                  "Time 1": 0,
+                  "hostname": 1,
+                  "user": 2,
+                  "runas": 3,
+                  "ses": 4,
+                  "tty": 5,
+                  "pid": 6,
+                  "ppid": 7,
+                  "exe": 8,
+                  "Line 2": 9
+                },
+                "renameByName": {
+                  "hostname": "Host",
+                  "user": "Login user",
+                  "runas": "Ran as",
+                  "ses": "Session",
+                  "tty": "Terminal",
+                  "pid": "PID",
+                  "ppid": "Parent",
+                  "exe": "Program",
+                  "Line 2": "Command",
+                  "Time 1": "Time"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Time",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true,
+            "footer": {
+              "show": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "filterable": true,
+                "inspect": true
+              },
+              "noValue": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 182
+                  },
+                  {
+                    "id": "unit",
+                    "value": "dateTimeAsLocal"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Host"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 130
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Login user"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 110
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Ran as"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Session"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Terminal"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 100
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "PID"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 85
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Parent"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Program"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 230
+                  }
+                ]
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "type": "row",
+          "id": 15,
+          "title": "Search in all commands of the time range",
+          "gridPos": {
+            "x": 0,
+            "y": 39,
+            "w": 24,
+            "h": 1
+          },
+          "collapsed": false,
+          "panels": []
+        },
+        {
+          "type": "table",
+          "id": 16,
+          "title": "Command lines with the text",
+          "description": "The command lines that have the text of the variable \"Text in the command\", newest first, through the full time range (the newest 5000). This panel does not know the user: select the time of a row to see who started the command.",
+          "gridPos": {
+            "x": 0,
+            "y": 40,
+            "w": 24,
+            "h": 10
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "{job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=EXECVE\" | regexp `msg=audit\\((?P<t>\\d+)\\.(?P<ms>\\d+):(?P<serial>\\d+)\\): argc=\\d+ (?P<args>.*)` | line_format `{{ range $n, $arg := fromJson (printf \"[%s]\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=([0-9A-F]+)\" (regexReplaceAll \" a\\\\d+_len=\\\\d+\" (printf \" %s\" (replace \"\\\\\" \"\\\\\\\\\" .args)) \"\") \" a0=\\\"~hex~${2}\\\"\") \",\" | trimPrefix \",\")) }}{{ if $n }} {{ end }}{{ if hasPrefix \"~hex~\" $arg }}{{ regexReplaceAll \"([0-9A-F]{2})\" (trimPrefix \"~hex~\" $arg) \"%${1}\" | urldecode }}{{ else }}{{ $arg }}{{ end }}{{ end }}` | line_format `{{ regexReplaceAll \"\\\\s*\\\\n\\\\s*\" __line__ \" ⏎ \" }}` |~ `(?i)$search` | label_format ev=\"{{.hostname}} {{.t}}.{{.ms}}:{{.serial}}\" | label_format from=\"{{ sub (int .t) 2 }}000\", to=\"{{ add (int .t) 3 }}000\" | keep hostname, from, to",
+              "queryType": "range",
+              "maxLines": 5000,
+              "direction": "backward"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "source": "labels",
+                "format": "json",
+                "replace": false,
+                "keepTime": false
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "hostname",
+                    "Line",
+                    "from",
+                    "to"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "indexByName": {
+                  "Time": 0,
+                  "hostname": 1,
+                  "Line": 2,
+                  "from": 3,
+                  "to": 4
+                },
+                "renameByName": {
+                  "hostname": "Host",
+                  "Line": "Command",
+                  "from": "from",
+                  "to": "to"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Time",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true,
+            "footer": {
+              "show": false
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "filterable": true,
+                "inspect": true
+              },
+              "noValue": ""
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 182
+                  },
+                  {
+                    "id": "unit",
+                    "value": "dateTimeAsLocal"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Host"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 130
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "from|to"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hideFrom.viz",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Who started this command",
+                        "url": "/d/security-commands?var-host=${__data.fields.Host}&var-user=.*&var-ses=.*&var-exe=.*&var-search=.*&from=${__data.fields.from}&to=${__data.fields.to}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "links": []
+        }
+      ]
+    }

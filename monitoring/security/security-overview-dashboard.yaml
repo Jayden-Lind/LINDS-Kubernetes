@@ -48,6 +48,13 @@ data:
           "keepTime": true
         },
         {
+          "title": "Commands",
+          "type": "link",
+          "url": "/d/security-commands",
+          "icon": "dashboard",
+          "keepTime": true
+        },
+        {
           "title": "Suricata",
           "type": "link",
           "url": "/d/suricata",
