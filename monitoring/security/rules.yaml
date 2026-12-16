@@ -494,6 +494,146 @@ data:
                 {{ $labels.module }}, which is not signed or not from the
                 kernel tree.
 
+      # What auditd records on the Linux hosts (LINDS-Ansible, role
+      # linux_audit). The kernel writes a record for each write and each
+      # change of attributes of a watched file, and the rule of the watch
+      # gives the record a key. The records come through syslog as
+      # appname="audisp-syslog". The SYSCALL line has the key, the program
+      # (exe), the result (success) and the user that logged in (AUID):
+      # that user stays the same through sudo, and a daemon has "unset".
+      # The base rates are from the change times of the watched files on
+      # the eight hosts, 2026-11-16 to 2026-12-16, because the records
+      # started on 2026-12-16.
+      - name: security-linux-audit
+        interval: 1m
+        rules:
+          # Someone changed, or tried to change, a file that controls who
+          # can log in or become root, or what the host records:
+          #   identity        passwd, shadow, group, gshadow
+          #   sudoers         /etc/sudoers, /etc/sudoers.d
+          #   ssh-keys        an authorized_keys file
+          #   sshd-config     /etc/ssh/sshd_config, sshd_config.d
+          #   pam             /etc/pam.d
+          #   pve-access      users, passwords, tokens of Proxmox in /etc/pve
+          #   audit-config    /etc/audit
+          #   log-forwarding  /etc/rsyslog.conf, /etc/rsyslog.d
+          # The label result is "no" if the kernel refused the change. dpkg
+          # is left out: the nightly upgrades put new package files in
+          # /etc/pam.d and /etc/sudoers a few times in a month. The keys
+          # cron and systemd-units have no alert: packages and deploys
+          # change those directories on 2 to 4 days in a month for each
+          # host. Base rate: 2 to 4 days in a month for each host, all of
+          # them a deploy of LINDS-Ansible that changed such a file.
+          - alert: LinuxSecurityFileChanged
+            expr: |
+              sum by (hostname, key, user, result) (
+                count_over_time({job="syslog", appname="audisp-syslog"} |= "type=SYSCALL"
+                  |~ `key="(identity|sudoers|ssh-keys|sshd-config|pam|pve-access|audit-config|log-forwarding)"`
+                  != `exe="/usr/bin/dpkg"`
+                  | regexp `success=(?P<result>yes|no)`
+                  | regexp `key="(?P<key>[^"]+)"`
+                  | regexp ` AUID="(?P<user>[^"]+)"`
+                [10m])
+              ) > 0
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                On {{ $labels.hostname }}, a session of {{ $labels.user }}
+                changed a file of the group {{ $labels.key }} (success:
+                {{ $labels.result }}).
+              description: >-
+                The PATH line with the same number in msg=audit(...) has the
+                name of the file. In Loki:
+                {job="syslog", appname="audisp-syslog",
+                hostname="{{ $labels.hostname }}"} |= "audit("
+
+          # A user that logged in loaded or removed a kernel module. The
+          # modules that the kernel loads by itself, and those of the boot,
+          # have no login session and make no record. The KERN_MODULE line
+          # with the same number has the name of the module. Base rate: not
+          # known, the hosts have no history of this.
+          - alert: LinuxKernelModuleLoadedByUser
+            expr: |
+              sum by (hostname, user) (
+                count_over_time({job="syslog", appname="audisp-syslog"} |= "type=SYSCALL"
+                  |= `key="kernel-modules"`
+                  | regexp ` AUID="(?P<user>[^"]+)"`
+                [10m])
+              ) > 0
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                On {{ $labels.hostname }}, a session of {{ $labels.user }}
+                loaded or removed a kernel module.
+
+          # Someone switched the audit system off (auditctl -e 0), or
+          # removed its rules and did not load them again (auditctl -D).
+          # After that the host records nothing. A deploy that changes the
+          # rules removes them and adds them in the same second, so the
+          # rule waits one minute for the "add" lines. Base rate: 0.
+          - alert: LinuxAuditSwitchedOff
+            expr: |
+              sum by (hostname) (
+                count_over_time({job="syslog", appname="audisp-syslog"} |= "type=CONFIG_CHANGE"
+                  |= "audit_enabled=0" [5m])
+              ) > 0
+              or
+              (
+                sum by (hostname) (
+                  count_over_time({job="syslog", appname="audisp-syslog"} |= "type=CONFIG_CHANGE"
+                    |= "op=remove_rule" [5m])
+                ) > 0
+                unless on (hostname)
+                sum by (hostname) (
+                  count_over_time({job="syslog", appname="audisp-syslog"} |= "type=CONFIG_CHANGE"
+                    |= "op=add_rule" [5m])
+                ) > 0
+              )
+            for: 1m
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: >-
+                The audit system of {{ $labels.hostname }} is off, or it
+                has no rules.
+
+          # systemd stopped auditd and did not start it again. A restart
+          # (a deploy, an upgrade of the package) writes "Stopped" and
+          # "Started", and the rule fires only if there are more stops than
+          # starts. Base rate: 0 in the 3 restarts of 2026-12-16.
+          - alert: LinuxAuditdStopped
+            expr: |
+              (
+                sum by (hostname) (
+                  count_over_time({job="syslog", appname="systemd"}
+                    |~ "Stopped auditd.service|auditd.service: Failed with result" [15m])
+                ) > 0
+              )
+              unless on (hostname)
+              (
+                sum by (hostname) (
+                  count_over_time({job="syslog", appname="systemd"} |= "Started auditd.service" [15m])
+                )
+                >= on (hostname)
+                sum by (hostname) (
+                  count_over_time({job="syslog", appname="systemd"}
+                    |~ "Stopped auditd.service|auditd.service: Failed with result" [15m])
+                )
+              )
+            for: 2m
+            labels:
+              severity: warning
+              category: security
+            annotations:
+              summary: >-
+                auditd on {{ $labels.hostname }} stopped and did not start
+                again.
+
       # What the network sees: the Suricata of each router (job="suricata",
       # one JSON line for each event) and the DNS blocklists of Unbound.
       # Suricata gives about 850 alerts a day, most of them scanners that it

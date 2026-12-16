@@ -64,6 +64,10 @@ the receiver `discord-security`, one time, with no "resolved" message.
 | `ConsoleLogin` | warning | A login on the console of a host, not over SSH | 0 |
 | `AppArmorDenied` | warning | AppArmor stopped a confined program (not the five profiles that make denials in normal work) | 0 |
 | `KernelModuleNotSigned` | critical | The kernel loaded a module with no valid signature (not spl and zfs) | 0 |
+| `LinuxSecurityFileChanged` | warning | auditd recorded a change, or a refused change, to a file that controls logins, root access, Proxmox accounts, the audit rules or the log forwarding (not by dpkg) | 2 to 4 days in a month for each host: the deploys that change such a file |
+| `LinuxKernelModuleLoadedByUser` | warning | A user that logged in loaded or removed a kernel module | Not known |
+| `LinuxAuditSwitchedOff` | critical | Someone switched the audit system of a host off, or removed its rules and did not load them again | 0 |
+| `LinuxAuditdStopped` | warning | systemd stopped auditd and did not start it again | 0 |
 | `SuricataMalwareTraffic` | critical | Suricata saw traffic of malware (command server, coin miner, exploit kit, answer of a host that was taken over) | 0 |
 | `SuricataExploitAttemptOnOwnApp` | warning | Suricata saw an exploit for software in use here (Plex, Minecraft, Immich, Keycloak and others), sent to a host here | 1 |
 | `DNSThreatDomainRepeated` | warning | One device asked 10 times in an hour for one name on the DNS blocklist `threats` | 0 |
@@ -78,6 +82,13 @@ of 2026-10-30 to 2026-11-28, which is all that Loki keeps. For
 `KernelModuleNotSigned`, it is the logs of 2026-11-16 to 2026-12-14. Each rule in
 `rules.yaml` has a comment that tells why the alert is there and why its limit
 is what it is.
+
+The four alerts from `LinuxSecurityFileChanged` to `LinuxAuditdStopped` read
+the records of auditd on the Linux hosts (LINDS-Ansible, role `linux_audit`).
+The records started on 2026-12-16, so their base rate is from the change
+times of the watched files on the eight hosts, 2026-11-16 to 2026-12-16.
+`LinuxSecurityFileChanged` fires when a deploy of LINDS-Ansible changes a
+watched file. The label `user` is the user that logged in, also after `sudo`.
 
 `LogSourceSilent` has the label `site`. While `RouterTunnelDown` fires for
 the tunnel to LINDS, Alertmanager holds back the alerts for the LINDS hosts.
@@ -144,6 +155,15 @@ Keycloak writes its login events because of `additionalOptions` in
   the security alerts that fire now, and the history of the Prometheus alerts
   on the defences.
 - `hubble_drop_total` has no pod or namespace, only the reason.
+- auditd runs on the routers, the Proxmox hosts, the media hosts and the jump
+  host. TrueNAS, the Talos nodes and the containers of Proxmox do not send
+  audit records.
+- The audit alerts do not read the changes that `dpkg` makes, and the keys
+  `cron` and `systemd-units` have no alert. `CronChanged` reads the log of
+  cron.
+- In usual operation a host sends no audit line. A rule cannot tell that the
+  audit lines of one host stopped while its other logs continue.
+  `LogSourceSilent` tells when all the logs of a host stop.
 - The "new" panels of the SSH section compare with the 14 days before the
   time range. Loki keeps 30 days, so they are right for a time range of up to
   16 days.
