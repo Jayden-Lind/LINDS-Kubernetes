@@ -8,3 +8,4 @@ resources:
   - rules.yaml
   - security-overview-dashboard.yaml
   - security-access-dashboard.yaml
+  - security-commands-dashboard.yaml

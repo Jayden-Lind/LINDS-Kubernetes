@@ -79,8 +79,11 @@ spec:
               # --- query ---
               # What "Grafana can fetch more data" actually depends on: series
               # per metric query (default 500) and lines per log query
-              # (default 5000, mirrored by the datasource maxLines).
-              max_query_series: 2000
+              # (default 5000, mirrored by the datasource maxLines). The
+              # limit counts the series inside a topk() or a count() too. The
+              # Commands dashboard has one series for each login session, and
+              # a host with a cron job each minute makes ~1,700 a day.
+              max_query_series: 10000
               max_entries_limit_per_query: 20000
             # What Grafana's Logs Drilldown reads for its Patterns tab
             # (/loki/api/v1/patterns). Off, every visit to it logged a 404

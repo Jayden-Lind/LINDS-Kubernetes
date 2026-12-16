@@ -1,10 +1,10 @@
-"""Generate the two security dashboards of this directory.
+"""Generate the three security dashboards of this directory.
 
     python3 monitoring/security/dashboards.py
 
-The script writes security-overview-dashboard.yaml and
-security-access-dashboard.yaml next to itself. Edit this file, not the YAML
-files. With --check it writes nothing and fails if a YAML file is not what the
+The script writes security-overview-dashboard.yaml,
+security-access-dashboard.yaml and security-commands-dashboard.yaml next to
+itself. Edit this file, not the YAML files. With --check it writes nothing and fails if a YAML file is not what the
 script makes.
 
 - "Security overview" (uid security-overview): is something attacking or
@@ -13,10 +13,12 @@ script makes.
 - "Access and logins" (uid security-access): who logged in to what, from
   where, and what failed: SSH, sudo, Proxmox, the VPN, the Windows domain,
   Keycloak, Argo CD, Grafana and Vault.
+- "Commands" (uid security-commands): each command that a login session
+  started on a Linux host, from the audit records of the host.
 
 No query names a person, an account or an address. The panels find them in
-the logs when they run. The variables "User" and "Source address" are empty
-patterns until someone types in them.
+the logs when they run. The variables "User", "Source address", "Program" and
+"Text in the command" are empty patterns until someone types in them.
 """
 import json
 import pathlib
@@ -47,7 +49,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 # The other dashboards, by uid.
 D = {
-    "overview": "/d/security-overview", "access": "/d/security-access", "suricata": "/d/suricata",
+    "overview": "/d/security-overview", "access": "/d/security-access", "commands": "/d/security-commands",
+    "suricata": "/d/suricata",
     "dns": "/d/dns-blocking", "devices": "/d/network-devices", "windows": "/d/logs-windows", "router": "/d/router",
     "home": "/d/overview", "availability": "/d/availability", "backups": "/d/backups",
     "ingress": "/d/ingress-traffic",
@@ -851,6 +854,8 @@ def overview():
         "annotations": {"list": []},
         "links": [{"title": "Access and logins", "type": "link", "url": D["access"], "icon": "dashboard",
                    "keepTime": True},
+                  {"title": "Commands", "type": "link", "url": D["commands"], "icon": "dashboard",
+                   "keepTime": True},
                   {"title": "Suricata", "type": "link", "url": D["suricata"], "icon": "dashboard", "keepTime": True},
                   {"title": "DNS blocking", "type": "link", "url": D["dns"], "icon": "dashboard", "keepTime": True},
                   {"title": "Network devices", "type": "link", "url": D["devices"], "icon": "dashboard",
@@ -1143,6 +1148,8 @@ the expiry of each Kubernetes-auth lease. To see who used Vault, enable an audit
         "annotations": {"list": []},
         "links": [{"title": "Security overview", "type": "link", "url": D["overview"], "icon": "dashboard",
                    "keepTime": True},
+                  {"title": "Commands", "type": "link", "url": D["commands"], "icon": "dashboard",
+                   "keepTime": True},
                   {"title": "Logs / Windows", "type": "link", "url": D["windows"], "icon": "dashboard",
                    "keepTime": True},
                   {"title": "Router", "type": "link", "url": D["router"], "icon": "dashboard", "keepTime": True},
@@ -1153,6 +1160,260 @@ the expiry of each Kubernetes-auth lease. To see who used Vault, enable an audit
                                     "Example: admin.* for every name that starts with admin."),
             textbox("source", "Source address", "The address that the login came from, as a regular expression. "
                                                 "Example: 192[.]168[.]1[.].* for a network."),
+        ]},
+        "panels": p,
+    }
+
+
+# --- Commands ----------------------------------------------------------------
+#
+# The audit rule with the key "exec" (LINDS-Ansible, role linux_audit) records
+# each program that a login session starts. One command is two lines in Loki
+# with the same event "msg=audit(<time>:<serial>)":
+#
+#   type=SYSCALL ... ppid= pid= auid= ... tty= ses= comm= exe= key="exec"
+#                    ... AUID="<login user>" ... EUID="<user it ran as>"
+#   type=EXECVE  ... argc=2 a0="ls" a1="/etc"
+#
+# The SYSCALL line tells who; the EXECVE line has the arguments. auditd writes
+# an argument that has a space, a quote or a control character as hexadecimal
+# without quotes.
+
+CMD_SEL = '{job="syslog", appname="audisp-syslog", hostname=~%s}'
+CMD_EVENT = "msg=audit\\((?P<t>\\d+)\\.(?P<ms>\\d+):(?P<serial>\\d+)\\)"
+CMD_WHO = ('tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe="?(?P<exe>[^" ]+).*'
+           ' AUID="(?P<user>[^"]*)" UID="[^"]*" GID="[^"]*" EUID="(?P<runas>[^"]*)"')
+# The event of the line, the same text for the two lines of one command.
+CMD_EV = ' | label_format ev="{{.hostname}} {{.t}}.{{.ms}}:{{.serial}}"'
+CMD_FILTERS = ' | user=~"(?i)$user" | ses=~"$ses" | exe=~"$exe"'
+
+
+def cmd_who(host='"$host"', filters=CMD_FILTERS, event=False, detail=False):
+    """The SYSCALL line of each command. `event` adds the time of the event (t,
+    in seconds); `detail` adds the event and the process numbers. Without
+    them, a count has few label values."""
+    pattern = CMD_WHO
+    if detail:
+        pattern = CMD_EVENT + ".* ppid=(?P<ppid>\\d+) pid=(?P<pid>\\d+) .* " + pattern
+    elif event:
+        pattern = "msg=audit\\((?P<t>\\d+).* " + pattern
+    return (CMD_SEL % host + ' |= "type=SYSCALL" |= `key="exec"` | regexp `' + pattern + '`' + filters
+            + (CMD_EV if detail else ""))
+
+
+# The command line from the arguments. The template makes a JSON list from
+# a0=, a1=, ... and puts a mark on each hexadecimal argument. It then writes
+# the arguments with a space between them; for an argument with the mark, it
+# puts "%" before each pair of digits and decodes the result as a URL. The
+# second line_format puts a multi-line script on one line.
+CMD_LINE = (
+    r' | line_format `{{ range $n, $arg := fromJson (printf "[%s]" (regexReplaceAll " a\\d+(\\[\\d+\\])?="'
+    r' (regexReplaceAll " a\\d+(\\[\\d+\\])?=([0-9A-F]+)" (regexReplaceAll " a\\d+_len=\\d+"'
+    r' (printf " %s" (replace "\\" "\\\\" .args)) "") " a0=\"~hex~${2}\"") "," | trimPrefix ",")) }}'
+    r'{{ if $n }} {{ end }}{{ if hasPrefix "~hex~" $arg }}'
+    r'{{ regexReplaceAll "([0-9A-F]{2})" (trimPrefix "~hex~" $arg) "%${1}" | urldecode }}'
+    r'{{ else }}{{ $arg }}{{ end }}{{ end }}`'
+    r' | line_format `{{ regexReplaceAll "\\s*\\n\\s*" __line__ " ⏎ " }}`'
+)
+
+
+def cmd_text(host='"$host"'):
+    """The EXECVE line of each command, as the command line."""
+    return (CMD_SEL % host + ' |= "type=EXECVE" | regexp `' + CMD_EVENT + ': argc=\\d+ (?P<args>.*)`'
+            + CMD_LINE + ' |~ `(?i)$search`' + CMD_EV)
+
+
+def commands():
+    b = Builder()
+    p = []
+    y = 0
+    who = cmd_who()
+    host_color = dict(HOST_COLOR, **{"jd-jump-01": RED})
+    this = D["commands"]
+    lines = 5000
+
+    note = """Each program that a **login session** started on a Linux host (SSH, the console, and what the
+session started, also after `sudo`). The audit rule `exec` of the Ansible role `linux_audit` records them; only
+a host with `linux_audit_log_commands` on sends them.
+
+**Not here:** a program that a service or a timer started. It has no login session. A shell built-in (`cd`,
+`export`) is not a program."""
+    p.append(b.row("Commands in the time range", y))
+    y += 1
+    p += [
+        b.stat("Commands", "Programs that login sessions started.", [loki_target(range_count(who), "", True)],
+               g(0, y, 3, 4), text_mode="value"),
+        b.stat("Login sessions", "Sessions that started one command or more. A session is one login: the audit "
+               "session number (ses) on one host. A cron job of a user is a session too.",
+               [loki_target("count(%s)" % range_count(who, "hostname, ses"), "", True)], g(3, y, 3, 4),
+               text_mode="value"),
+        b.stat("As root", "Commands that ran as root (the effective user): a root login, or sudo.",
+               [loki_target(range_count(who + ' | runas="root"'), "", True)], g(6, y, 3, 4), text_mode="value"),
+        b.stat("Hosts", "Hosts that sent a command.",
+               [loki_target("count(%s)" % range_count(who, "hostname"), "", True)], g(9, y, 3, 4),
+               text_mode="value"),
+        b.text("", note, g(12, y, 12, 4)),
+    ]
+    y += 4
+    p += [
+        b.bars("Commands by host", "Commands on each host. An Ansible run is a tall bar: it starts some thousands "
+               "of programs on a host.", [loki_target(per_interval(who, "hostname"), "{{hostname}}")],
+               g(0, y, 8, 7), colors=host_color),
+        b.bars("Commands by user", "Commands of each login user. The login user stays the same after sudo.",
+               [loki_target(per_interval(who, "user"), "{{user}}")], g(8, y, 8, 7)),
+        b.top("Programs", "The programs that ran most. Select a program to see only its commands.",
+              "topk(25, %s)" % range_count(who, "exe"), g(16, y, 8, 7), {"exe": "Program"}, "Commands",
+              overrides=[{"matcher": {"id": "byName", "options": "Program"},
+                          "properties": [{"id": "links", "value": [{
+                              "title": "The commands of this program",
+                              "url": this + "?var-exe=${__data.fields.Program}&${host:queryparam}"
+                                            "&${user:queryparam}&${ses:queryparam}&${search:queryparam}"
+                                            "&${__url_time_range}"}]}]}]),
+    ]
+    y += 7
+
+    p.append(b.row("Sessions and new programs", y))
+    y += 1
+    by = "hostname, user, ses"
+    timed = cmd_who(event=True)
+    largest = "topk(200, %s)" % range_count(who, by)
+    sessions = b.top(
+        "Login sessions", "One row for each login session: the 200 with the most commands, the largest first. "
+        "\"Commands\" is the number of programs that the session started. Select the session number to see its "
+        "commands: the link sets the host, the session and the time range of the session. A cron job of a user "
+        "is a session too. Loki makes one series for each session: if the panel shows \"maximum number of "
+        "series\", select fewer hosts or a shorter time range.",
+        largest, g(0, y, 14, 9),
+        {"hostname": "Host", "user": "Login user", "ses": "Session", "Value #B": "First command",
+         "Value #C": "Last command"}, "Commands")
+    sessions["targets"] += [
+        dict(loki_target("min_over_time(%s | unwrap t [$__range]) by (%s) * 1000 and on (%s) %s"
+                         % (timed, by, by, largest), "", True, "B"),
+             datasource=LOKI, format="table"),
+        dict(loki_target("max_over_time(%s | unwrap t [$__range]) by (%s) * 1000 and on (%s) %s"
+                         % (timed, by, by, largest), "", True, "C"),
+             datasource=LOKI, format="table"),
+    ]
+    sessions["transformations"].insert(0, {"id": "merge", "options": {}})
+    sessions["fieldConfig"]["overrides"] += [
+        {"matcher": {"id": "byRegexp", "options": "First command|Last command"},
+         "properties": [{"id": "unit", "value": "dateTimeAsLocal"}, {"id": "custom.width", "value": 182}]},
+        {"matcher": {"id": "byName", "options": "Session"},
+         # A session number is a name, not a quantity: without the unit, 33330 shows as "33.3 K".
+         "properties": [{"id": "custom.width", "value": 110}, {"id": "unit", "value": "string"},
+                        {"id": "links", "value": [{
+                            "title": "The commands of this session",
+                            "url": this + "?var-host=${__data.fields.Host}&var-ses=${__data.fields.Session}"
+                                          "&var-user=.*&var-exe=.*&var-search=.*"
+                                          "&from=${__data.fields[\"First command\"].numeric}"
+                                          "&to=${__data.fields[\"Last command\"].numeric}"}]}]},
+        width("Host", 150), width("Login user", 120),
+    ]
+    p += [
+        sessions,
+        b.top("Programs not seen before", "Programs that ran on a host in the time range and did not run there in "
+              "the 14 days before it. The filters above do not apply to the 14 days. A host shows all its programs "
+              "here until it has 14 days of commands in Loki.",
+              "%s unless on (hostname, exe) %s"
+              % (range_count(who, "hostname, exe"),
+                 "sum by (hostname, exe) (count_over_time(%s [14d] offset $__range))" % cmd_who(filters="")),
+              g(14, y, 10, 9), {"hostname": "Host", "exe": "Program"}, "Commands",
+              overrides=[width("Host", 150)]),
+    ]
+    y += 9
+
+    p.append(b.row("Each command", y))
+    y += 1
+    columns = {"hostname": "Host", "user": "Login user", "runas": "Ran as", "ses": "Session", "tty": "Terminal",
+               "pid": "PID", "ppid": "Parent", "exe": "Program", "Line 2": "Command"}
+    # After the join, Grafana gives a field that is in the two queries the number of its query.
+    order = ["Time 1"] + list(columns)
+    table = b.events(
+        "Commands", "Each command, newest first: who started it and the full command line. \"Login user\" is the "
+        "user that logged in; \"Ran as\" is the user after sudo or su. \"Parent\" is the PID of the program that "
+        "started this one. The panel reads the newest %d commands of the selected hosts in the time range, then "
+        "applies the other filters. For older commands, make the time range shorter or open a session from "
+        "\"Login sessions\"." % lines,
+        # The line is not shown; a short one makes the answer of Loki small.
+        cmd_who(detail=True) + ' | line_format "{{.exe}}" | keep ev, hostname, user, runas, ses, tty, pid, ppid, exe',
+        g(0, y, 24, 16),
+        columns,
+        {"Host": 130, "Login user": 110, "Ran as": 90, "Session": 95, "Terminal": 100, "PID": 85, "Parent": 90,
+         "Program": 230}, lines=lines)
+    table["targets"].append({"refId": "B", "datasource": LOKI, "expr": cmd_text() + " | keep ev",
+                             "queryType": "range", "maxLines": lines, "direction": "backward"})
+    table["transformations"] = [
+        {"id": "extractFields", "options": {"source": "labels", "format": "json", "replace": False,
+                                            "keepTime": False}},
+        # The two lines of one command have the same "ev". A command with only one of its lines in the
+        # result is left out.
+        {"id": "joinByField", "options": {"byField": "ev", "mode": "inner"}},
+        {"id": "filterFieldsByName", "options": {"include": {"names": order}}},
+        {"id": "organize", "options": {"indexByName": {name: i for i, name in enumerate(order)},
+                                       "renameByName": dict(columns, **{"Time 1": "Time"})}},
+        {"id": "sortBy", "options": {"sort": [{"field": "Time", "desc": True}]}},
+    ]
+    p.append(table)
+    y += 16
+
+    p.append(b.row("Search in all commands of the time range", y))
+    y += 1
+    found = b.events(
+        "Command lines with the text", "The command lines that have the text of the variable \"Text in the "
+        "command\", newest first, through the full time range (the newest %d). This panel does not know the user: "
+        "select the time of a row to see who started the command." % lines,
+        cmd_text() + ' | label_format from="{{ sub (int .t) 2 }}000", to="{{ add (int .t) 3 }}000"'
+        ' | keep hostname, from, to',
+        g(0, y, 24, 10), {"hostname": "Host", "Line": "Command", "from": "from", "to": "to"}, {"Host": 130},
+        overrides=[
+            {"matcher": {"id": "byRegexp", "options": "from|to"},
+             "properties": [{"id": "custom.hideFrom.viz", "value": True}]},
+            {"matcher": {"id": "byName", "options": "Time"},
+             "properties": [{"id": "links", "value": [{
+                 "title": "Who started this command",
+                 "url": this + "?var-host=${__data.fields.Host}&var-user=.*&var-ses=.*&var-exe=.*&var-search=.*"
+                               "&from=${__data.fields.from}&to=${__data.fields.to}"}]}]},
+        ], lines=lines)
+    p.append(found)
+
+    def textbox(name, label, desc):
+        return {"name": name, "label": label, "description": desc, "type": "textbox", "query": ".*",
+                "current": {"text": ".*", "value": ".*"}, "options": []}
+
+    host_var = {"name": "host", "label": "Host", "type": "query", "datasource": LOKI,
+                "description": "The Linux host. The list has each host that sends audit records.",
+                "query": {"label": "hostname", "refId": "LokiVariableQueryEditor-VariableQuery",
+                          "stream": '{job="syslog", appname="audisp-syslog"}', "type": 1},
+                "definition": 'label_values({job="syslog", appname="audisp-syslog"}, hostname)', "refresh": 2,
+                "sort": 1, "multi": True, "includeAll": True, "allValue": ".+",
+                "current": {"text": "All", "value": "$__all"}, "options": []}
+
+    return {
+        "uid": "security-commands",
+        "title": "Commands",
+        "description": "Each command that a login session started on a Linux host, from the audit records "
+                       "(auditd). Source: LINDS-Kubernetes monitoring/security/.",
+        "tags": ["security", "commands", "auditd", "linux"],
+        "timezone": "browser", "editable": True, "graphTooltip": 1, "schemaVersion": 39, "refresh": "5m",
+        "time": {"from": "now-24h", "to": "now"},
+        "annotations": {"list": []},
+        "links": [{"title": "Security overview", "type": "link", "url": D["overview"], "icon": "dashboard",
+                   "keepTime": True},
+                  {"title": "Access and logins", "type": "link", "url": D["access"], "icon": "dashboard",
+                   "keepTime": True},
+                  {"title": "All commands, all sessions", "type": "link", "icon": "dashboard",
+                   "url": this + "?var-host=$__all&var-user=.*&var-ses=.*&var-exe=.*&var-search=.*",
+                   "keepTime": True}],
+        "templating": {"list": [
+            host_var,
+            textbox("user", "Login user", "The user that logged in, as a regular expression (not case-sensitive). "
+                                          "It stays the same after sudo or su."),
+            textbox("ses", "Session", "The audit session number, as a regular expression. Example: 12|15 for two "
+                                      "sessions. A link in \"Login sessions\" sets it."),
+            textbox("exe", "Program", "The path of the program, as a regular expression. Example: .*/curl for "
+                                      "curl in any directory."),
+            textbox("search", "Text in the command", "Text in the command line, as a regular expression (not "
+                                                     "case-sensitive). It applies to the two tables of commands."),
         ]},
         "panels": p,
     }
@@ -1193,6 +1454,8 @@ def main():
     files = {
         "security-overview-dashboard.yaml": render(overview(), "security-overview-dashboard", "security-overview.json"),
         "security-access-dashboard.yaml": render(access(), "security-access-dashboard", "security-access.json"),
+        "security-commands-dashboard.yaml": render(commands(), "security-commands-dashboard",
+                                                   "security-commands.json"),
     }
     stale = []
     for name, text in files.items():

@@ -49,6 +49,13 @@ data:
           "keepTime": true
         },
         {
+          "title": "Commands",
+          "type": "link",
+          "url": "/d/security-commands",
+          "icon": "dashboard",
+          "keepTime": true
+        },
+        {
           "title": "Logs / Windows",
           "type": "link",
           "url": "/d/logs-windows",
