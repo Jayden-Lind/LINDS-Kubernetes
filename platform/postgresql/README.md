@@ -26,6 +26,40 @@ Also note:
 - All databases use `LC_COLLATE=C`, so Debian base / glibc jumps
   (bullseye→trixie) are safe for indexes.
 
+### The image is held at pgvector 0.8.7 (since 2026-12-18)
+
+Immich reads the pgvector version that the image supplies each time one of its
+pods starts, and Immich 3 accepts only `>=0.5 <1`. The build of
+`19.0-standard-trixie` from 2026-12-15 (digest `9955fe9f…`) has pgvector 1.0.0.
+After that image was deployed, each Immich pod that started stopped with "The
+pgvector extension version is 1.0.0, but Immich only supports >=0.5 <1". The
+pods that were already running continued to operate, so the fault showed only
+at the next Immich update, one day later.
+
+The cluster is back on the build before it (digest `1bc76135…`, pgvector
+0.8.7). The two builds differ only in pgvector and a Debian patch of glibc.
+`renovate.json5` offers no update for this image while the hold is there.
+
+To end the hold:
+
+1. Make sure that the Immich version in `apps/immich/immich.yaml` accepts
+   pgvector 1.x. `VECTOR_VERSION_RANGE` in `server/src/constants.ts` of that
+   Immich version must include it (Immich 4 has `>=0.7 <2`).
+2. Remove the package rule for `ghcr.io/cloudnative-pg/postgresql` that has
+   `enabled: false` from `renovate.json5`.
+3. Merge the pull request that Renovate opens for the image.
+
+To see the pgvector version of an image before a merge:
+
+```sh
+kubectl -n postgresql-linds exec linds-postgres-1 -c postgres -- \
+  psql -U postgres -d immich -Atc "select default_version, installed_version from pg_available_extensions where name = 'vector'"
+```
+
+`default_version` is the version in the image, and `installed_version` is the
+version in the database. Immich refuses to start when one of them is not in
+its range.
+
 **To upgrade Postgres:** find the new tag, resolve its digest, update both in
 `postgres-cluster.yaml`, push to master. CNPG rolls replicas first, then does a
 switchover (`primaryUpdateMethod: switchover`).
