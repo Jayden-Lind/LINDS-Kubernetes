@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: stirling-pdf
-          image: docker.io/stirlingtools/stirling-pdf:latest@sha256:50d14668b3354152f5f8ed50be3daef98225cf6266a9531c131f15f580281055
+          image: docker.io/stirlingtools/stirling-pdf:latest@sha256:0f41c2a866925e049394adcc1cd00347501038ee30cacddf4b3a74fb0aae9660
           resources:
             requests:
               cpu: 50m
