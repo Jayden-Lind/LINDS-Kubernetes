@@ -1,0 +1,123 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: radarr-config
+  namespace: arr
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: zfs-iscsi
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: radarr
+  namespace: arr
+spec:
+  selector:
+    matchLabels:
+      app: radarr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: radarr
+    spec:
+      terminationGracePeriodSeconds: 120
+      nodeSelector:
+        datacenter: linds
+      containers:
+        - name: radarr
+          image: linuxserver/radarr:latest@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          env:
+            - name: PGID
+              value: "0"
+            - name: PUID
+              value: "1000"
+            # Since the August 2026 releases, *arr only honours X-Forwarded-For
+            # from proxies in Trusted Networks; without this every request via
+            # ingress-nginx counts as remote and "Disabled for Local Addresses"
+            # asks LAN and VPN clients to log in. 10.244.0.0/16 is the pod CIDR
+            # (both ingress classes); clients of the public mTLS ingress still
+            # resolve to their public address and get the login.
+            - name: RADARR__SERVER__TRUSTEDNETWORKS
+              value: 10.244.0.0/16
+            # The host names Radarr answers to; any other Host header gets a
+            # 400. They are the ingress host (both classes) and the Service
+            # names that clients in the cluster use (Maintainerr uses
+            # radarr.arr.svc.k8s.linds.com.au). localhost and the pod's own
+            # name are always allowed, the pod IP is not. While this is unset
+            # and logins are off for local addresses, Radarr shows the health
+            # warning "Allowed Hosts is not configured".
+            - name: RADARR__SERVER__ALLOWEDHOSTS
+              value: radarr.linds.com.au,radarr.arr.svc.k8s.linds.com.au,radarr.arr.svc.cluster.local,radarr.arr.svc,radarr.arr,radarr
+          volumeMounts:
+            - mountPath: /config
+              name: arr-config
+            # The whole share, once, at the path qBittorrent uses
+            # (LINDS-Ansible inventory/media.yml): downloads/ and Movies/
+            # must be on one mount for imports to be hardlinks. Two subPath
+            # mounts of the same share are two mounts, and link() across them
+            # fails with EXDEV, so Radarr copies instead.
+            - name: linds-nfs-nas
+              mountPath: /mnt/nas
+          ports:
+            - containerPort: 7878
+      restartPolicy: Always
+      volumes:
+        - name: arr-config
+          persistentVolumeClaim:
+            claimName: radarr-config
+        - name: linds-nfs-nas
+          persistentVolumeClaim:
+            claimName: linds-nfs-nas-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: radarr
+  namespace: arr
+spec:
+  ports:
+    - port: 7878
+      targetPort: 7878
+      protocol: TCP
+      name: http
+  selector:
+    app: radarr
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: radarr
+  namespace: arr
+  annotations:
+    cert-manager.io/cluster-issuer: linds-ca
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.org/websocket-services: "radarr"
+    linds.com.au/mtls-mirror: "true"
+    public.linds.com.au/publish: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: radarr.linds.com.au
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: radarr
+                port:
+                  number: 7878
+  tls:
+    - hosts:
+        - radarr.linds.com.au
+      secretName: radarr-linds-com-au-tls

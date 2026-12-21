@@ -1,10 +1,17 @@
 resources:
-  - arr.yaml
+  - nas-volume.yaml
+  - radarr.yaml
+  - sonarr.yaml
   - prowlarr.yaml
+  - flaresolverr.yaml
   - configarr.yaml
   - decluttarr.yaml
   - tracker-popular.yaml
   - qbit-manage.yaml
+  - maintainerr.yaml
+  - bazarr.yaml
+  - tautulli.yaml
+  - jackett-config.yaml
   - external-secrets.yaml
 
 # The name of each ConfigMap gets a hash of the content, so a change restarts

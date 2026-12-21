@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sonarr-config
+  namespace: arr
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: zfs-iscsi
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sonarr
+  namespace: arr
+spec:
+  selector:
+    matchLabels:
+      app: sonarr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: sonarr
+    spec:
+      terminationGracePeriodSeconds: 120
+      nodeSelector:
+        datacenter: linds
+      containers:
+        - name: sonarr
+          image: linuxserver/sonarr:latest@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          env:
+            - name: PGID
+              value: "0"
+            - name: PUID
+              value: "1000"
+            - name: SONARR_BRANCH
+              value: main
+            # See the same two settings in radarr.yaml.
+            - name: SONARR__SERVER__TRUSTEDNETWORKS
+              value: 10.244.0.0/16
+            - name: SONARR__SERVER__ALLOWEDHOSTS
+              value: sonarr.linds.com.au,sonarr.arr.svc.k8s.linds.com.au,sonarr.arr.svc.cluster.local,sonarr.arr.svc,sonarr.arr,sonarr
+          volumeMounts:
+            - mountPath: /config
+              name: arr-config
+            # See radarr.yaml. The root folders are /mnt/nas/TVShows and
+            # /mnt/nas/torrent.
+            - name: linds-nfs-nas
+              mountPath: /mnt/nas
+          ports:
+            - containerPort: 8989
+      restartPolicy: Always
+      volumes:
+        - name: arr-config
+          persistentVolumeClaim:
+            claimName: sonarr-config
+        - name: linds-nfs-nas
+          persistentVolumeClaim:
+            claimName: linds-nfs-nas-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sonarr
+  namespace: arr
+spec:
+  ports:
+    - port: 8989
+      targetPort: 8989
+      protocol: TCP
+      name: http
+  selector:
+    app: sonarr
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sonarr
+  namespace: arr
+  annotations:
+    cert-manager.io/cluster-issuer: linds-ca
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.org/websocket-services: "sonarr"
+    linds.com.au/mtls-mirror: "true"
+    public.linds.com.au/publish: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: sonarr.linds.com.au
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sonarr
+                port:
+                  number: 8989
+  tls:
+    - hosts:
+        - sonarr.linds.com.au
+      secretName: sonarr-linds-com-au-tls

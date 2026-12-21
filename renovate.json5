@@ -29,7 +29,7 @@
       // Images that follow a tag such as `latest`. Each has the digest of the
       // tag in git, and Renovate merges a new digest by itself (the first
       // package rule).
-      "/^apps/arr/arr\\.yaml$/",
+      "/^apps/arr/(bazarr|flaresolverr|maintainerr|radarr|sonarr|tautulli)\\.yaml$/",
       "/^apps/pdf/pdf\\.yaml$/",
       "/^apps/factorio/deployment\\.yaml$/",
       "/^apps/immich/immich\\.yaml$/",
@@ -158,8 +158,13 @@
       matchDatasources: ["docker"],
       matchUpdateTypes: ["digest"],
       matchFileNames: [
-        "apps/arr/arr.yaml",
+        "apps/arr/bazarr.yaml",
+        "apps/arr/flaresolverr.yaml",
+        "apps/arr/maintainerr.yaml",
         "apps/arr/prowlarr.yaml",
+        "apps/arr/radarr.yaml",
+        "apps/arr/sonarr.yaml",
+        "apps/arr/tautulli.yaml",
         "apps/arr/tracker-popular.yaml",
         "apps/pdf/pdf.yaml",
         "apps/factorio/deployment.yaml",

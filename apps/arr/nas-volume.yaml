@@ -1,0 +1,44 @@
+# The media share of the LINDS NAS. Radarr, Sonarr, Bazarr and qbit_manage
+# mount it, each one the whole share at /mnt/nas (radarr.yaml says why).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: linds-nfs-nas
+  labels:
+    storage.k8s.io/name: nfs
+    storage.k8s.io/part-of: kubernetes-complete-reference
+    volume.beta.kubernetes.io/mount-options: soft
+spec:
+  accessModes:
+    - ReadWriteOnce
+    - ReadOnlyMany
+    - ReadWriteMany
+  capacity:
+    storage: 1Ti
+  storageClassName: "manual"
+  persistentVolumeReclaimPolicy: Retain
+  volumeMode: Filesystem
+  # NFS 4.2 only. Without the option the client can fall back to version 3,
+  # and a version 3 mount needs rpcbind and rpc.statd on the node. The Talos
+  # nodes do not run them (LINDS-Terraform proxmox/talos-schematic.tf).
+  # The option applies at the next mount of the volume.
+  mountOptions:
+    - nfsvers=4.2
+  nfs:
+    server: linds-truenas-01.linds.com.au
+    path: /mnt/ZFS_NAS
+    readOnly: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: linds-nfs-nas-pvc
+  namespace: arr
+spec:
+  storageClassName: "manual"
+  volumeName: linds-nfs-nas
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bazarr-config
+  namespace: arr
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: zfs-iscsi
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bazarr
+  namespace: arr
+spec:
+  selector:
+    matchLabels:
+      app: bazarr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: bazarr
+    spec:
+      terminationGracePeriodSeconds: 120
+      nodeSelector:
+        datacenter: linds
+      containers:
+        - name: bazarr
+          image: linuxserver/bazarr:latest@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          env:
+            - name: PGID
+              value: "0"
+            - name: PUID
+              value: "1000"
+          volumeMounts:
+            - mountPath: /config
+              name: arr-config
+            # The same paths as Radarr and Sonarr, so no path mappings.
+            - name: linds-nfs-nas
+              mountPath: /mnt/nas
+          ports:
+            - containerPort: 6767
+      restartPolicy: Always
+      volumes:
+        - name: arr-config
+          persistentVolumeClaim:
+            claimName: bazarr-config
+        - name: linds-nfs-nas
+          persistentVolumeClaim:
+            claimName: linds-nfs-nas-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bazarr
+  namespace: arr
+spec:
+  ports:
+    - port: 6767
+      targetPort: 6767
+      protocol: TCP
+      name: http
+  selector:
+    app: bazarr
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bazarr
+  namespace: arr
+  annotations:
+    cert-manager.io/cluster-issuer: linds-ca
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.org/websocket-services: "bazarr"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: bazarr.linds.com.au
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bazarr
+                port:
+                  number: 6767
+  tls:
+    - hosts:
+        - bazarr.linds.com.au
+      secretName: bazarr-linds-com-au-tls
