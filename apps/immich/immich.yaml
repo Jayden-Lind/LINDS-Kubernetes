@@ -5,10 +5,7 @@ metadata:
   name: immich-machine-learning
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: machine-learning
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 ---
 apiVersion: v1
@@ -17,10 +14,7 @@ metadata:
   name: immich-server
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: server
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 ---
 apiVersion: v1
@@ -29,10 +23,7 @@ metadata:
   name: immich-valkey
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: valkey
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 ---
 apiVersion: v1
@@ -41,11 +32,8 @@ metadata:
   name: immich-machine-learning
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: machine-learning
     app.kubernetes.io/service: immich-machine-learning
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 spec:
   type: ClusterIP
@@ -65,11 +53,8 @@ metadata:
   name: immich-server
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: server
     app.kubernetes.io/service: immich-server
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 spec:
   type: ClusterIP
@@ -118,11 +103,8 @@ metadata:
   name: immich-valkey
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: valkey
     app.kubernetes.io/service: immich-valkey
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 spec:
   type: ClusterIP
@@ -143,10 +125,7 @@ metadata:
   labels:
     app.kubernetes.io/controller: main
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: machine-learning
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 spec:
   revisionHistoryLimit: 3
@@ -187,28 +166,10 @@ spec:
                     operator: DoesNotExist
       containers:
         - env:
-          - name: DB_DATABASE_NAME
-            value: immich
-          - name: DB_HOSTNAME
-            value: linds-postgres-rw.postgresql-linds.svc.cluster.local
-          - name: DB_PASSWORD
-            valueFrom:
-              secretKeyRef:
-                key: password
-                name: immich-auth
-          - name: DB_USERNAME
-            valueFrom:
-              secretKeyRef:
-                key: username
-                name: immich-auth
           - name: HF_XET_CACHE
             value: /cache/huggingface-xet
-          - name: IMMICH_MACHINE_LEARNING_URL
-            value: http://immich-machine-learning:3003
           - name: MPLCONFIGDIR
             value: /cache/matplotlib-config
-          - name: REDIS_HOSTNAME
-            value: immich-valkey
           - name: TRANSFORMERS_CACHE
             value: /cache
           - name: TZ
@@ -262,10 +223,7 @@ metadata:
   labels:
     app.kubernetes.io/controller: main
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: server
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 spec:
   revisionHistoryLimit: 3
@@ -369,8 +327,6 @@ spec:
           # stop the API.
           - name: IMMICH_WORKERS_INCLUDE
             value: api
-          - name: LOG_LEVEL
-            value: verbose
           - name: REDIS_HOSTNAME
             value: immich-valkey
           - name: TZ
@@ -826,10 +782,7 @@ metadata:
   labels:
     app.kubernetes.io/controller: main
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: valkey
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 spec:
   revisionHistoryLimit: 3
@@ -859,26 +812,6 @@ spec:
         datacenter: jd
       containers:
         - env:
-          - name: DB_DATABASE_NAME
-            value: immich
-          - name: DB_HOSTNAME
-            value: linds-postgres-rw.postgresql-linds.svc.cluster.local
-          - name: DB_PASSWORD
-            valueFrom:
-              secretKeyRef:
-                key: password
-                name: immich-auth
-          - name: DB_USERNAME
-            valueFrom:
-              secretKeyRef:
-                key: username
-                name: immich-auth
-          - name: IMMICH_MACHINE_LEARNING_URL
-            value: http://immich-machine-learning:3003
-          - name: LOG_LEVEL
-            value: verbose
-          - name: REDIS_HOSTNAME
-            value: immich-valkey
           - name: TZ
             value: Australia/Melbourne
           image: docker.io/valkey/valkey:9.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
@@ -935,10 +868,7 @@ metadata:
   name: immich-server
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: server
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
     # Kyverno (platform/kyverno/mirror-mtls-ingress.yaml) generates immich-server-mtls
     # on the nginx-mtls class from this Ingress.
     linds.com.au/mtls-mirror: "true"
@@ -983,10 +913,7 @@ metadata:
   name: immich-server
   labels:
     app.kubernetes.io/instance: immich
-    app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: server
-    app.kubernetes.io/version: v3.0.0
-    helm.sh/chart: immich-0.13.1
   namespace: immich
 spec:
   jobLabel: app.kubernetes.io/name
