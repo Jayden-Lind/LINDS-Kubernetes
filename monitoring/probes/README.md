@@ -254,6 +254,3 @@ may need a module in `blackbox.yml`. A target behind a policy that admits
   routers about 6,000 questions a day (`github.com` and
   `_ldap._tcp.dc._msdcs.linds.com.au`, from the node addresses). The other
   probes' own name lookups add some more, fewer because CoreDNS caches them.
-- **CoreDNS's interim hosts entry for jd-fs-01** (kube-system ConfigMap
-  `coredns`) answers `jd-fs-01.linds.com.au` before AD does, so the
-  `jd-fs-01 smb` probe cannot see a lost AD record for it.
