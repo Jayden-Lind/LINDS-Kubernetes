@@ -15,7 +15,7 @@
 #
 #   kubectl -n vault port-forward vault-0 18200:8200 &
 #   export VAULT_ADDR=http://127.0.0.1:18200
-#   ./external-secrets/vault-kubernetes-auth-setup.sh
+#   ./platform/external-secrets/vault-kubernetes-auth-setup.sh
 set -euo pipefail
 
 : "${VAULT_ADDR:?set VAULT_ADDR, e.g. http://127.0.0.1:18200 through a port-forward}"

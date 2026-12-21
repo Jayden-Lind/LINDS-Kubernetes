@@ -15,6 +15,7 @@ resources:
   - https://raw.githubusercontent.com/keycloak/keycloak-k8s-resources/26.5.7/kubernetes/kubernetes.yml
   - keycloak.yaml
   - config-cli-job.yaml
+  - external-secrets.yaml
 
 configMapGenerator:
   - name: keycloak-realm

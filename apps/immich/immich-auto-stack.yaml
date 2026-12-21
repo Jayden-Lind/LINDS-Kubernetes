@@ -4,9 +4,8 @@
 #
 # The script is immich-auto-stack.py (configMapGenerator in
 # kustomization.yaml). The API key is in Vault, linds-keyvault/immich-auto-stack
-# (ClusterExternalSecret in platform/external-secrets/secrets.yaml). It is the
-# Immich key "immich-auto-stack (k8s CronJob)" with asset.read, asset.update
-# and stack.create.
+# (external-secrets.yaml). It is the Immich key "immich-auto-stack (k8s
+# CronJob)" with asset.read, asset.update and stack.create.
 #
 # Alert: ImmichAutoStackFailing (monitoring/core/alerts.yaml). The stock
 # KubeJobFailed does not notify for these Jobs: each run has its own Job name,
