@@ -1,0 +1,15 @@
+# The config of Jackett, which Prowlarr replaced on 2026-12-07 (prowlarr.yaml).
+# Jackett itself is gone. The volume stays for some weeks, so that Jackett can
+# come back with its config if Prowlarr gives trouble. To delete the volume
+# and its data, delete this file and its line in kustomization.yaml.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jackett-config
+  namespace: arr
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: zfs-iscsi
+  resources:
+    requests:
+      storage: 5Gi

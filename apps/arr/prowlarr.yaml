@@ -60,10 +60,10 @@ spec:
               value: Forms
             - name: PROWLARR__AUTH__REQUIRED
               value: DisabledForLocalAddresses
-            # See RADARR__SERVER__TRUSTEDNETWORKS in arr.yaml.
+            # See RADARR__SERVER__TRUSTEDNETWORKS in radarr.yaml.
             - name: PROWLARR__SERVER__TRUSTEDNETWORKS
               value: 10.244.0.0/16
-            # See RADARR__SERVER__ALLOWEDHOSTS in arr.yaml.
+            # See RADARR__SERVER__ALLOWEDHOSTS in radarr.yaml.
             - name: PROWLARR__SERVER__ALLOWEDHOSTS
               value: prowlarr.linds.com.au,prowlarr.arr.svc.k8s.linds.com.au,prowlarr.arr.svc.cluster.local,prowlarr.arr.svc,prowlarr.arr,prowlarr
             - name: PROWLARR__LOG__ANALYTICSENABLED

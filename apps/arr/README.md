@@ -8,15 +8,16 @@ is, and how to change one.
 
 | Part | File | What it does |
 |---|---|---|
-| Sonarr, Radarr | `arr.yaml` | Know which series and movies are wanted. Search the indexers, send a torrent to qBittorrent, and file the result in the library. |
+| Sonarr, Radarr | `sonarr.yaml`, `radarr.yaml` | Know which series and movies are wanted. Search the indexers, send a torrent to qBittorrent, and file the result in the library. |
 | Prowlarr | `prowlarr.yaml` | Holds the indexers (the torrent sites) and gives them to Sonarr and Radarr. |
-| FlareSolverr | `arr.yaml` | Passes the Cloudflare check of an indexer for Prowlarr. |
+| FlareSolverr | `flaresolverr.yaml` | Passes the Cloudflare check of an indexer for Prowlarr. |
 | Configarr | `configarr.yaml`, `configarr-config.yaml` | Writes the settings in git into Sonarr, Radarr and Prowlarr each hour. |
 | decluttarr | `decluttarr.yaml`, `decluttarr-config.yaml` | Removes a download that cannot finish, so that the app searches again. |
 | tracker-popular | `tracker-popular.yaml`, `tracker-popular.py` | Gives Radarr the popular movies of the private tracker as an import list. |
 | qbit_manage | `qbit-manage.yaml`, `qbit-manage-config.yaml` | Removes a torrent and its data when no library file uses the data and it seeded enough. |
-| Maintainerr | `arr.yaml` | Removes movies and series from the library that nobody watched for a long time. |
-| Bazarr, Tautulli | `arr.yaml` | Subtitles (not set up), and Plex statistics. |
+| Maintainerr | `maintainerr.yaml` | Removes movies and series from the library that nobody watched for a long time. |
+| Bazarr, Tautulli | `bazarr.yaml`, `tautulli.yaml` | Subtitles (not set up), and Plex statistics. |
+| The media share | `nas-volume.yaml` | The volume of the LINDS NAS that the apps mount at `/mnt/nas`. |
 
 qBittorrent is not in the cluster. It runs on LINDS-Torrent-02
 (LINDS-Ansible, role `torrent`).
