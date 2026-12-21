@@ -119,6 +119,11 @@ spec:
         login: true
         passwordSecret:
           name: catcrawl-auth
+      # Superuser, because Immich updates the vector extension itself when one
+      # of its pods starts (ALTER EXTENSION, server/src/services/
+      # database.service.ts). The extension belongs to postgres and is not a
+      # trusted one, so a normal role cannot update it. Without this, Immich
+      # does not start after an image with a new pgvector.
       - name: immich
         ensure: present
         login: true
