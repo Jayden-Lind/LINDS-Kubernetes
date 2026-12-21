@@ -174,7 +174,7 @@ spec:
             value: /cache
           - name: TZ
             value: Australia/Melbourne
-          image: ghcr.io/immich-app/immich-machine-learning:v4@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
+          image: ghcr.io/immich-app/immich-machine-learning:v4@sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5
           imagePullPolicy: IfNotPresent
           resources:
             requests:
@@ -278,7 +278,7 @@ spec:
         # of git while still managing the config declaratively. Reuses the
         # server image so no extra image is introduced.
         - name: render-config
-          image: ghcr.io/immich-app/immich-server:v4@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+          image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -340,7 +340,7 @@ spec:
           # error even though the browser leg works.
           - name: NODE_EXTRA_CA_CERTS
             value: /etc/ssl/linds/ca.crt
-          image: ghcr.io/immich-app/immich-server:v4@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+          image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
           imagePullPolicy: IfNotPresent
           resources:
             requests:
@@ -488,7 +488,7 @@ spec:
       initContainers:
         # Same as in immich-server: renders the config with the OIDC secret.
         - name: render-config
-          image: ghcr.io/immich-app/immich-server:v4@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+          image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -538,7 +538,7 @@ spec:
             value: /immich-config/immich.json
           - name: NODE_EXTRA_CA_CERTS
             value: /etc/ssl/linds/ca.crt
-          image: ghcr.io/immich-app/immich-server:v4@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+          image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
           imagePullPolicy: IfNotPresent
           resources:
             # The request is what an idle worker holds after a backlog
@@ -670,7 +670,7 @@ spec:
       initContainers:
         # Same as in immich-server: renders the config with the OIDC secret.
         - name: render-config
-          image: ghcr.io/immich-app/immich-server:v4@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+          image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -720,7 +720,7 @@ spec:
             value: /immich-config/immich.json
           - name: NODE_EXTRA_CA_CERTS
             value: /etc/ssl/linds/ca.crt
-          image: ghcr.io/immich-app/immich-server:v4@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+          image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
           imagePullPolicy: IfNotPresent
           resources:
             # Same values as immich-microservices (see the reasons there).
