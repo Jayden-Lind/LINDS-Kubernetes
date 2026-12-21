@@ -180,8 +180,8 @@
       platformAutomerge: false,
     },
     {
-      // Controller and scale sets must move together, and three files hold
-      // the same version. Regex matches the OCI packageName, e.g.
+      // Controller and scale sets must move together, and two files hold the
+      // same version. Regex matches the OCI packageName, e.g.
       // ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
       matchPackageNames: ["/gha-runner-scale-set/"],
       groupName: "actions-runner-controller",
