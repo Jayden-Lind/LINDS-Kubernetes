@@ -23,7 +23,7 @@ nightly backup has also failed outright (2026-09-06).
 | Nightly base backup | `ScheduledBackup/linds-postgres-nightly`, `0 0 0 * * *` → **00:00 UTC daily** (six fields: the leading `0` is seconds) |
 | WAL archiving | continuous, `isWALArchiver: "true"` on the Cluster's plugin config |
 | Retention | **`7d`** |
-| S3 credentials | `Secret/cnpg-s3-creds` in `postgresql-linds` (from Vault via `platform/external-secrets/secrets.yaml`) |
+| S3 credentials | `Secret/cnpg-s3-creds` in `postgresql-linds` (from Vault via `platform/postgresql/external-secrets.yaml`) |
 | Crawler databases | `catcrawl` (Woolworths), `catcrawl-coles`, `catcrawl-aldi` — all owned by the `catcrawl` role |
 
 ### The 7-day retention is the headline constraint

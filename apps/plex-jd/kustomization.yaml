@@ -4,3 +4,4 @@ namespace: plex-jd
 resources:
   - pvc.yaml
   - network-policy.yaml
+  - external-secrets.yaml

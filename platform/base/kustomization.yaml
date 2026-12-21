@@ -3,5 +3,6 @@ resources:
 
   - argocd/ingress.yaml
   - argocd/servicemonitor.yaml
+  - argocd/external-secret.yaml
 
   - router/port-forward-reader.yaml

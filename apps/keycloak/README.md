@@ -56,8 +56,10 @@ instead of writing the literal string into the realm.
 
 ## Secrets
 
-All from Vault via External Secrets
-([`platform/external-secrets/secrets.yaml`](../../platform/external-secrets/secrets.yaml)):
+All from Vault via External Secrets: [`external-secrets.yaml`](external-secrets.yaml),
+and `keycloak-auth` in
+[`platform/external-secrets/secrets.yaml`](../../platform/external-secrets/secrets.yaml),
+because the database cluster uses it too:
 
 | Secret | Contents |
 |---|---|
