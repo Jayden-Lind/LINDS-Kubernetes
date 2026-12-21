@@ -210,18 +210,6 @@
       groupName: "postgresql",
     },
     {
-      // HOLD, since 2026-12-18: no update of the PostgreSQL image. The builds
-      // of 19.0-standard-trixie from 2026-12-15 have pgvector 1.0.0, and
-      // Immich 3 accepts only pgvector below 1: each Immich pod that starts
-      // on such an image stops at once. A digest or a tag cannot say which
-      // pgvector an image has, so all updates of this image are off.
-      // platform/postgresql/README.md says how to end the hold (in short:
-      // Immich 4 first, then remove this rule).
-      // This rule must stay below the rule that groups the image.
-      matchPackageNames: ["ghcr.io/cloudnative-pg/postgresql"],
-      enabled: false,
-    },
-    {
       // Valheim is retired (replicas 0 since 2026-11-15, see
       // apps/valheim/statefulset.yaml), so no PRs for its image or its mod.
       // Reverting the retirement commit removes this rule again.

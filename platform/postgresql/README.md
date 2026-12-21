@@ -26,30 +26,32 @@ Also note:
 - All databases use `LC_COLLATE=C`, so Debian base / glibc jumps
   (bullseye→trixie) are safe for indexes.
 
-### The image is held at pgvector 0.8.7 (since 2026-12-18)
+### Before a new image: check pgvector
 
-Immich reads the pgvector version that the image supplies each time one of its
-pods starts, and Immich 3 accepts only `>=0.5 <1`. The build of
-`19.0-standard-trixie` from 2026-12-15 (digest `9955fe9f…`) has pgvector 1.0.0.
-After that image was deployed, each Immich pod that started stopped with "The
-pgvector extension version is 1.0.0, but Immich only supports >=0.5 <1". The
-pods that were already running continued to operate, so the fault showed only
-at the next Immich update, one day later.
+A new build of the image can bring a new pgvector, and the tag and the digest
+do not show it. Immich reads the pgvector version that the image supplies each
+time one of its pods starts, and stops if that version is not in its range.
+Pods that already run continue to operate, so the fault shows only at the next
+start. This occurred in December 2026: the build from 2026-12-15 brought
+pgvector 1.0.0, and Immich 3 accepted only `>=0.5 <1`.
 
-The cluster is back on the build before it (digest `1bc76135…`, pgvector
-0.8.7). The two builds differ only in pgvector and a Debian patch of glibc.
-`renovate.json5` offers no update for this image while the hold is there.
+Before you merge a pull request for the image:
 
-To end the hold:
+1. Read the pgvector version in the new image. Use the digest from the pull
+   request:
 
-1. Make sure that the Immich version in `apps/immich/immich.yaml` accepts
-   pgvector 1.x. `VECTOR_VERSION_RANGE` in `server/src/constants.ts` of that
-   Immich version must include it (Immich 4 has `>=0.7 <2`).
-2. Remove the package rule for `ghcr.io/cloudnative-pg/postgresql` that has
-   `enabled: false` from `renovate.json5`.
-3. Merge the pull request that Renovate opens for the image.
+   ```sh
+   kubectl -n default run pgvector-check --rm -i --quiet --restart=Never \
+     --image=ghcr.io/cloudnative-pg/postgresql@sha256:<DIGEST> --command -- \
+     sh -c 'grep default_version /usr/share/postgresql/*/extension/vector.control'
+   ```
 
-To see the pgvector version of an image before a merge:
+2. Make sure that the Immich version in `apps/immich/immich.yaml` accepts it.
+   `VECTOR_VERSION_RANGE` in `server/src/constants.ts` of that Immich version
+   must include it. Immich 4 has `>=0.7 <2`.
+
+After the merge, Immich updates the extension in the database when one of its
+pods starts. To see the two versions:
 
 ```sh
 kubectl -n postgresql-linds exec linds-postgres-1 -c postgres -- \
