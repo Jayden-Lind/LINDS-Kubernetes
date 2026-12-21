@@ -18,6 +18,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -52,6 +53,18 @@ def load_all(text):
     return [d for d in docs if "test" not in ((d.get("metadata") or {}).get("annotations") or {}).get("helm.sh/hook", "")]
 
 
+def from_set(doc):
+    """The Applications that an ApplicationSet makes. This knows what the files here
+    use: list generators, and {{ .key }} in the template."""
+    template = json.dumps(doc["spec"]["template"], default=str)
+    for generator in doc["spec"]["generators"]:
+        for element in generator["list"]["elements"]:
+            text = re.sub(r"{{ *[.](\w+) *}}", lambda key: json.dumps(str(element[key[1]]))[1:-1], template)
+            if "{{" in text:
+                raise ValueError(f"{doc['metadata']['name']}: preview.py does not know this template")
+            yield {"kind": "Application", **json.loads(text)}
+
+
 def applications(tree):
     """The Applications that the root application reads: applications/*.yaml."""
     apps = {}
@@ -61,8 +74,9 @@ def applications(tree):
         if not os.path.isfile(path) or not name.endswith((".yaml", ".yml")):
             continue
         for doc in load_all(open(path, encoding="utf-8").read()):
-            if doc["kind"] == "Application":
-                apps[doc["metadata"]["name"]] = doc["spec"]
+            for app in from_set(doc) if doc["kind"] == "ApplicationSet" else [doc]:
+                if app["kind"] == "Application":
+                    apps[app["metadata"]["name"]] = app["spec"]
     return apps
 
 

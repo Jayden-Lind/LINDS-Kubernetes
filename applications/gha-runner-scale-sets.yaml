@@ -1,0 +1,104 @@
+# Self-hosted Actions runners, one scale set for each repository.
+#
+# The runner scale sets in this cluster are registered per repository, not per
+# organisation, so a new repository gets no runners until it is in the list
+# below. Without that, a workflow queues a job that nothing ever claims, and
+# the build hangs instead of failing. To add a repository, add one element.
+#
+# All of them use pre-defined-secret, the same user-level token.
+#
+# NOTE: The Applications have no finalizer, as the ones in the other files
+# (preserveResourcesOnDeletion). If an element leaves the list, Argo CD
+# removes the Application, but its scale set stays until you delete it.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: gha-runner-scale-sets
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          # name: the end of the Application name. release: the name of the
+          # scale set, which `runs-on` in a workflow names.
+          - { name: catcrawl, release: arc-runner-set, repository: catcrawl }
+          - { name: catcrawl-aldi, release: arc-runner-set-aldi, repository: catcrawl-aldi }
+          - { name: catcrawl-col, release: arc-runner-set-col, repository: catcrawl-coles }
+          - { name: catcrawl-viewer, release: arc-runner-set-viewer, repository: catcrawl-viewer }
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: "gha-runner-scale-set-{{ .name }}"
+    spec:
+      project: default
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: arc-runners
+      source:
+        chart: gha-runner-scale-set
+        repoURL: ghcr.io/actions/actions-runner-controller-charts
+        targetRevision: 0.15.1
+        helm:
+          releaseName: "{{ .release }}"
+          valuesObject:
+            controllerServiceAccount:
+              namespace: arc-systems
+              name: arc-gha-rs-controller
+
+            githubConfigUrl: "https://github.com/Jayden-Lind/{{ .repository }}"
+
+            githubConfigSecret: pre-defined-secret
+
+            # The workflows build and push container images, so a runner needs a
+            # Docker daemon.
+            containerMode:
+              type: "dind"
+
+            # Where runner pods may land. The dind sidecar unpacks image layers
+            # onto the node's own disk: on 2026-10-03/04, 13 of 15 runner pods ran
+            # on talos-cp and wrote 40 GiB to the disk etcd lives on (79 GiB that
+            # day against a usual 16-21). Bulk writes there are what make etcd miss
+            # its fsync deadline and the API server drop out.
+            #
+            # required: never the control plane. preferred: the LINDS workers,
+            # whose disks are not on the JD SSD pool at all. They have 4 older
+            # cores each, so builds run slower there; if that hurts, delete the
+            # preferred block and the JD workers take the jobs again.
+            template:
+              spec:
+                affinity:
+                  nodeAffinity:
+                    requiredDuringSchedulingIgnoredDuringExecution:
+                      nodeSelectorTerms:
+                        - matchExpressions:
+                            - key: node-role.kubernetes.io/control-plane
+                              operator: DoesNotExist
+                    preferredDuringSchedulingIgnoredDuringExecution:
+                      - weight: 100
+                        preference:
+                          matchExpressions:
+                            - key: datacenter
+                              operator: In
+                              values:
+                                - linds
+      syncPolicy:
+        automated:
+          selfHeal: false
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - ApplyOutOfSyncOnly=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+      ignoreDifferences:
+        - group: actions.github.com
+          kind: AutoscalingListener
+          jsonPointers:
+            - /
