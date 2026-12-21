@@ -97,11 +97,18 @@ kubectl get --raw "/api/v1/namespaces/postgresql-linds/pods/<primary-pod>:9187/p
   | grep cnpg_pg_stat_archiver
 ```
 
-Prometheus alerts for failed/stale WAL archiving live in
-`monitoring/core/alerts.yaml`. Note that neither those nor the CNPG collector
-metrics catch a single *failed base backup* — with `method: plugin` the
-collector's backup gauges read `0`, so `kubectl get backups` is still a manual
-check.
+Prometheus alerts watch both parts, so these commands are for a look by hand
+only:
+
+| Alert | Where | Fires when |
+| --- | --- | --- |
+| `PostgreSQLWALArchivingFailing`, `PostgreSQLWALArchivingStale` | `monitoring/core/alerts.yaml` | WAL archiving fails, or archived nothing in 36 hours |
+| `PostgreSQLBaseBackupFailed` | `monitoring/core/alerts.yaml` | A base backup failed in the last day |
+| `PostgreSQLBaseBackupStale` | `monitoring/overview/rules.yaml` | The newest base backup is more than 36 hours old |
+| `PostgreSQLBackupMetricsMissing` | `monitoring/overview/rules.yaml` | The plugin does not report the age of the backups |
+
+With `method: plugin`, the collector of CNPG reports `0` for the last
+*successful* backup. Use the metrics of the plugin (`barman_cloud_*`).
 
 To prove the backups are restorable, use
 [`docs/postgres-restore-drill.md`](../../docs/postgres-restore-drill.md), which
