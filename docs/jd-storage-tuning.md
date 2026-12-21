@@ -41,8 +41,9 @@ sanoid takes a daily snapshot of everything under `VM/truenas-nas` (the NFS
 share, the S3 gateway's buckets, every zfs-iscsi zvol) and keeps 14. The source of truth is
 LINDS-Ansible: `roles/proxmox/templates/sanoid.conf.j2`, the
 `proxmox_sanoid_templates` defaults and the `proxmox_sanoid_policies` /
-`proxmox_sanoid_optout` inventory vars in `inventory/proxmox.yml`. Edit
-those, not `/etc/sanoid/sanoid.conf` — the role overwrites it.
+`proxmox_sanoid_optout` inventory vars in
+`inventory/host_vars/jd-proxmox-02/proxmox.yml`. Edit those, not
+`/etc/sanoid/sanoid.conf` — the role overwrites it.
 
 A dataset whose churn makes snapshots both expensive and worthless opts out
 through `proxmox_sanoid_optout`, which sets a ZFS user property (the same

@@ -159,8 +159,8 @@ spec:
         # Damaged frames, not drops: a bad cable or connector, a dirty fibre,
         # or a speed or duplex mismatch. The other end of the link is the
         # second place to look. Ethernet interfaces only: a tunnel counts
-        # what it could not encapsulate as errors (linds-vyos-01's vti0 had
-        # 586,000 after 14 days), which no cable explains.
+        # what it could not encapsulate as errors (one had 586,000 after 14
+        # days), which no cable explains.
         - alert: NetworkInterfaceErrors
           expr: |
             increase(ifInErrors{job="snmp"}[1h]) > 100

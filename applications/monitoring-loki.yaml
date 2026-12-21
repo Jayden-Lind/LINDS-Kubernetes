@@ -69,7 +69,7 @@ spec:
               # over it are rejected, not truncated.
               max_line_size: 2MB
               max_line_size_truncate: false
-              # Alert storms on the vyos feed pushed ~3M lines/day through one
+              # Alert storms of Suricata pushed ~3M lines/day through one
               # stream; the defaults (4 MB/s tenant, 3 MB/s stream) 429'd them.
               ingestion_rate_mb: 16
               ingestion_burst_size_mb: 32
@@ -264,7 +264,7 @@ spec:
             # errors in Loki per restart on 2026-10-25).
             type: statefulset
             replicas: 1
-            # Same-site as Loki: syslog ingest (incl. the vyos suricata feed)
+            # Same-site as Loki: syslog ingest (incl. the Suricata feed)
             # shouldn't detour via the linds site.
             nodeSelector:
               datacenter: jd
@@ -506,8 +506,9 @@ spec:
                   }
 
                   // TCP/1515: strict RFC5424, octet-counted, message body only.
-                  // Sole sender is jd-vyos-01 (suricata EVE JSON + system logs);
-                  // keeping only the MSG part is what lets `| json` parse EVE.
+                  // Only the two routers send here (suricata EVE JSON + system
+                  // logs); keeping only the MSG part is what lets `| json`
+                  // parse EVE.
                   listener {
                     address  = "0.0.0.0:1515"
                     protocol = "tcp"
@@ -565,23 +566,9 @@ spec:
                     target_label  = "msgid"
                   }
 
-                  // --- Split into distinct Grafana services (rules are ordered;
-                  // later matches override earlier ones):
+                  // --- Split into distinct Grafana services:
                   //   suricata EVE events -> "suricata"
-                  //   jd-vyos-01 system logs -> "vyos"
-                  //   VM/appliance senders keep job="syslog" from the listener.
-                  rule {
-                    source_labels = ["__syslog_message_hostname"]
-                    regex         = "jd-vyos-01"
-                    target_label  = "job"
-                    replacement   = "vyos"
-                  }
-                  rule {
-                    source_labels = ["__syslog_message_hostname"]
-                    regex         = "jd-vyos-01"
-                    target_label  = "service_name"
-                    replacement   = "vyos"
-                  }
+                  //   All other senders keep job="syslog" from the listener.
                   rule {
                     source_labels = ["__syslog_message_app_name"]
                     regex         = "suricata"
@@ -654,7 +641,7 @@ spec:
                       }
                     }
                     // Prometheus counters for the router alerts in
-                    // base/monitoring/router-metrics.yaml (exposed by this Alloy
+                    // monitoring/core/router-metrics.yaml (exposed by this Alloy
                     // as loki_process_custom_*, scraped by its ServiceMonitor):
                     // every EVE line, and the capture drops. 24 h idle time, so a
                     // router that goes quiet keeps its series and shows a zero
@@ -698,7 +685,7 @@ spec:
                     }
 
                     // Not stored: no dashboard reads these
-                    // (base/monitoring/{suricata,network-devices}-dashboard.yaml),
+                    // (monitoring/core/{suricata,network-devices}-dashboard.yaml),
                     // the router keeps every event in its eve.json, and the
                     // counters above have already seen them. A day on
                     // 2026-10-25:

@@ -6,7 +6,7 @@
 # (only webhook_url), so a file/secret-based webhook silently fails to provision
 # and Alertmanager falls back to a null default config - alerts go nowhere.
 # Here the webhook URL comes from a proper secret reference (ESO-synced from
-# Vault, monitoring/external-secret.yaml) and never touches git.
+# Vault, external-secret.yaml in this folder) and never touches git.
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: AlertmanagerConfig
 metadata:
