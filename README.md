@@ -55,18 +55,23 @@ cluster.
 
 ## Bootstrap
 
-After building the cluster with [Terraform](https://github.com/Jayden-Lind/LINDS-Terraform/blob/main/proxmox/talos.tf), the cluster is hydrated with three `kubectl` commands:
+After building the cluster with [Terraform](https://github.com/Jayden-Lind/LINDS-Terraform/blob/main/proxmox/talos.tf), the cluster is hydrated with two `kubectl` commands:
 
 ```bash
-# 1. Vault bootstrap token for External Secrets (gitignored - not in this repo)
-kubectl apply -f linds-secret.yml
-
-# 2. Install Argo CD (pinned version + config baked in via kustomize)
+# 1. Install Argo CD (pinned version + config baked in via kustomize)
 kubectl apply --server-side -k bootstrap/
 
-# 3. Create the root app-of-apps - Argo CD takes over from here
+# 2. Create the root app-of-apps - Argo CD takes over from here
 kubectl apply -f applications/root.yaml
 ```
+
+Three things are not in git and cannot come from Vault. Make them by hand, in this order. What needs them waits until they are there.
+
+| What | Who needs it | How |
+| --- | --- | --- |
+| The Secret `democratic-csi-iscsi-config` in the namespace `democratic-csi` | The storage driver of the volumes | The command in [`platform/democratic-csi/values.yaml`](platform/democratic-csi/values.yaml) |
+| The Secret `vault-unseal-key` in the namespace `vault` | Vault, to unseal itself at each start | [Unseal Vault after a restart](docs/vault-unseal.md) |
+| The login of External Secrets in Vault | All other Secrets | [`platform/external-secrets/vault-kubernetes-auth-setup.sh`](platform/external-secrets/vault-kubernetes-auth-setup.sh) |
 
 The [root Application](applications/root.yaml) syncs everything in [`applications/`](applications/), which includes [Argo CD itself](applications/argocd.yaml) (self-managed from [`bootstrap/`](bootstrap/)). Adding a new app is just committing a new `Application` manifest to `applications/` — no manual `kubectl` needed. Argo CD upgrades are done by bumping the pinned version in [`bootstrap/kustomization.yaml`](bootstrap/kustomization.yaml).
 
