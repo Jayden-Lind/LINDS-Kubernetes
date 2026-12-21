@@ -103,41 +103,15 @@ patches:
   # logins. Login here is direct OIDC against Keycloak (oidc.config above),
   # so the dex server has nothing to do - its own log says "dex is not
   # configured". Remove it rather than run an idle pod with a self-signed
-  # cert and an open gRPC port. Re-add by deleting these patches if a
-  # dex.config connector is ever needed.
-  - patch: |-
+  # cert and an open gRPC port. The label is on each object of dex and on
+  # nothing else, so the patch also removes an object that a new version of
+  # Argo CD adds to dex. The kind and the name in the patch have no function,
+  # but Kustomize does not accept a patch without them. To get dex back for
+  # a dex.config connector, delete this patch.
+  - target:
+      labelSelector: app.kubernetes.io/component=dex-server
+    patch: |-
       $patch: delete
-      apiVersion: apps/v1
-      kind: Deployment
+      kind: any
       metadata:
-        name: argocd-dex-server
-  - patch: |-
-      $patch: delete
-      apiVersion: v1
-      kind: Service
-      metadata:
-        name: argocd-dex-server
-  - patch: |-
-      $patch: delete
-      apiVersion: v1
-      kind: ServiceAccount
-      metadata:
-        name: argocd-dex-server
-  - patch: |-
-      $patch: delete
-      apiVersion: rbac.authorization.k8s.io/v1
-      kind: Role
-      metadata:
-        name: argocd-dex-server
-  - patch: |-
-      $patch: delete
-      apiVersion: rbac.authorization.k8s.io/v1
-      kind: RoleBinding
-      metadata:
-        name: argocd-dex-server
-  - patch: |-
-      $patch: delete
-      apiVersion: networking.k8s.io/v1
-      kind: NetworkPolicy
-      metadata:
-        name: argocd-dex-server-network-policy
+        name: any
