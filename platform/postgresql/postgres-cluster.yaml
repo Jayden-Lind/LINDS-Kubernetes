@@ -41,10 +41,9 @@ spec:
   # Pinned by digest: floating tags caused instances to run different builds
   # (pgvector 0.8.1 vs 0.8.2), breaking Immich. Update tag + digest together.
   # "standard" flavour ships pgvector; the plain ":18" system images are deprecated.
-  # CAUTION: This digest has pgvector 0.8.7. The newer builds of this tag have
-  # pgvector 1.0.0, and Immich 3 does not start with it. renovate.json5 holds
-  # this image for that reason; platform/postgresql/README.md says when the
-  # hold can end.
+  # CAUTION: A new build can bring a new pgvector, and Immich accepts only a
+  # range of versions. Before a new digest, do the check in
+  # platform/postgresql/README.md.
   imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:1bc76135bc5d85412cac6b921aa18999a65fc95ffb5e7232b4c60046c94f52ff
   primaryUpdateMethod: switchover
   enableSuperuserAccess: true
