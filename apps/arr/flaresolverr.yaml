@@ -31,6 +31,29 @@ spec:
               value: Australia/Sydney
           ports:
             - containerPort: 8191
+          # The reasons for these values are in radarr.yaml. FlareSolverr does not
+          # write a log line for /health.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8191
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8191
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8191
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 10
       restartPolicy: Always
 ---
 apiVersion: v1

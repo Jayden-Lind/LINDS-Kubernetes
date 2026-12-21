@@ -70,6 +70,45 @@ spec:
               mountPath: /mnt/nas
           ports:
             - containerPort: 7878
+          # - startup: 30 minutes, because a new version can migrate its
+          #   database first.
+          # - readiness: no requests while the app does not answer. A new
+          #   image that does not work shows as a rollout that is not complete.
+          # - liveness: a restart after 10 minutes without an answer, not
+          #   sooner. The config volume is at JD, so an outage of the link
+          #   between the sites also stops the answers.
+          # /ping also asks the database. The app answers only to a host name
+          # that it knows (ALLOWEDHOSTS above), so the probes say localhost.
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: 7878
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 7878
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 7878
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 10
       restartPolicy: Always
       volumes:
         - name: arr-config
