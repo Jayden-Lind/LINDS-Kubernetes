@@ -1,6 +1,6 @@
 ---
 # qbit_manage: removes a torrent and its data once no library uses the data
-# any more. What it does and why: qbit-manage-config.yml.
+# any more. What it does and why: qbit-manage-config.yaml.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -67,7 +67,7 @@ spec:
             - name: config
               mountPath: /config
             # The same path as on the torrent host (LINDS-Ansible
-            # inventory/torrent.yml), so the torrent paths resolve here.
+            # inventory/media.yml), so the torrent paths resolve here.
             - name: linds-nfs-nas
               mountPath: /mnt/nas
       volumes:

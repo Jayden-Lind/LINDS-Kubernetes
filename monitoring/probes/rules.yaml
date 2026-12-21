@@ -45,7 +45,7 @@ spec:
               ) == 0
             )
             unless on (target) (
-                # RouterDNSDown (base/monitoring/router-metrics.yaml) says it:
+                # RouterDNSDown (monitoring/core/router-metrics.yaml) says it:
                 # Unbound itself is down.
                 label_replace(router_dns_up{job="router-node"} == 0, "target", "$1 dns ad", "instance", "(.+)")
               or
@@ -78,7 +78,7 @@ spec:
               ) == 0
             )
             unless on (target) (
-                # CatcrawlViewerDown (base/monitoring/alerts.yaml) says it:
+                # CatcrawlViewerDown (monitoring/core/alerts.yaml) says it:
                 # the viewer's pod does not answer its scrape.
                 label_replace(up{job="catcrawl-viewer"} == 0, "target", "catcrawl", "", "")
               or

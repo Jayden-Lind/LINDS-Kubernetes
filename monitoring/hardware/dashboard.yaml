@@ -26,7 +26,7 @@ data:
     {
       "uid": "hardware",
       "title": "Hardware",
-      "description": "Both hosts' BMCs, storage and Proxmox, and the LINDS NAS and switches. The Router dashboard shows both routers. Exporters, scrape jobs and alerts: LINDS-Kubernetes monitoring-hardware/ (README). The Storage row reads storage health (base/monitoring/proxmox-storage-health.yaml).",
+      "description": "Both hosts' BMCs, storage and Proxmox, and the LINDS NAS and switches. The Router dashboard shows both routers. Exporters, scrape jobs and alerts: LINDS-Kubernetes monitoring/hardware/ (README). The Storage row reads storage health (monitoring/core/proxmox-storage-health.yaml).",
       "tags": [
         "hardware",
         "proxmox"

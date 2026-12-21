@@ -1,6 +1,6 @@
 # qbit_manage config (https://github.com/StuffAnThings/qbit_manage), for the
-# qbit-manage Deployment in qbit-manage.yml. base/kustomization.yaml makes it
-# a ConfigMap whose name has a hash, so a change here restarts the pod.
+# qbit-manage Deployment in qbit-manage.yaml. kustomization.yaml makes it a
+# ConfigMap whose name has a hash, so a change here restarts the pod.
 #
 # It removes a torrent and its data once no library uses the data any more.
 # Downloads save to /mnt/nas/downloads/<category> and Radarr and Sonarr
