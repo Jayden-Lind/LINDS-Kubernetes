@@ -30,8 +30,11 @@ patches:
         server.insecure: "true"
         reposerver.log.level: warn
         notificationscontroller.log.level: warn
-  # - Argo CD looks at GitHub each 5 minutes. It cannot get webhooks: its UI is
-  #   only on the LAN.
+  # - Argo CD looks at GitHub each minute, so a merge is in the cluster after 1
+  #   to 2 minutes. It cannot get webhooks: its UI is only on the LAN. Each look
+  #   writes the status of each Application to etcd (1.3 MB for all of them), so
+  #   do not make the time much shorter. The controller and the repo server read
+  #   these two values at start: restart them after a change.
   # - ignoreAggregatedRoles: aggregated ClusterRoles (Kyverno) do not show as a
   #   permanent difference.
   # - The Keycloak OIDC config: `url` is necessary, or the redirect uses the
@@ -47,8 +50,8 @@ patches:
         name: argocd-cm
       data:
         kustomize.buildOptions: --enable-helm
-        timeout.reconciliation: 300s
-        timeout.reconciliation.jitter: 60s
+        timeout.reconciliation: 60s
+        timeout.reconciliation.jitter: 15s
         resource.compareoptions: |
           ignoreAggregatedRoles: true
         url: https://argocd.linds.com.au
