@@ -49,6 +49,28 @@ spec:
               mountPath: /mnt/nas
           ports:
             - containerPort: 6767
+          # The reasons for these values are in radarr.yaml.
+          startupProbe:
+            httpGet:
+              path: /api/system/ping
+              port: 6767
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet:
+              path: /api/system/ping
+              port: 6767
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/system/ping
+              port: 6767
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 10
       restartPolicy: Always
       volumes:
         - name: arr-config

@@ -45,6 +45,28 @@ spec:
               name: arr-config
           ports:
             - containerPort: 6246
+          # The reasons for these values are in radarr.yaml.
+          startupProbe:
+            httpGet:
+              path: /api/health/ready
+              port: 6246
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet:
+              path: /api/health/ready
+              port: 6246
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 6246
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 10
       restartPolicy: Always
       volumes:
         - name: arr-config

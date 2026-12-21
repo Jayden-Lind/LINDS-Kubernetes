@@ -73,6 +73,37 @@ spec:
               name: arr-config
           ports:
             - containerPort: 9696
+          # The reasons for these values are in radarr.yaml.
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: 9696
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 9696
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 9696
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 10
       restartPolicy: Always
       volumes:
         - name: arr-config

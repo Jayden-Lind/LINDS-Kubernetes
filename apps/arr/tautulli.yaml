@@ -46,6 +46,28 @@ spec:
               name: tautulli-config
           ports:
             - containerPort: 8181
+          # The reasons for these values are in radarr.yaml.
+          startupProbe:
+            httpGet:
+              path: /status
+              port: 8181
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 8181
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: 8181
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 10
       restartPolicy: Always
       volumes:
         - name: tautulli-config

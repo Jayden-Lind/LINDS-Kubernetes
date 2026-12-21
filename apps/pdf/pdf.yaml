@@ -23,6 +23,29 @@ spec:
               memory: 1Gi
           ports:
             - containerPort: 8080
+          # The start takes about a minute. The old pod serves until the new one
+          # answers.
+          startupProbe:
+            httpGet:
+              path: /api/v1/info/status
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/v1/info/status
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/v1/info/status
+              port: 8080
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 5
           env:
             - name: DOCKER_ENABLE_SECURITY
               value: "false"
