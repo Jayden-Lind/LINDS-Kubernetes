@@ -36,6 +36,30 @@ spec:
             # Plex's SQLite library DB belongs on block storage, not NFS.
             storageClassName: zfs-iscsi
             configStorage: 50Gi
+            # 30 minutes for the start, because a new version can migrate its
+            # database first. The kubelet is not in the network policy: Cilium
+            # always lets a node reach its own pods.
+            startupProbe:
+              httpGet:
+                path: /identity
+                port: 32400
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 180
+            readinessProbe:
+              httpGet:
+                path: /identity
+                port: 32400
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+            livenessProbe:
+              httpGet:
+                path: /identity
+                port: 32400
+              periodSeconds: 60
+              timeoutSeconds: 10
+              failureThreshold: 5
           service:
             type: LoadBalancer
             # Local: Plex sees each client's own address. With Cluster, a
