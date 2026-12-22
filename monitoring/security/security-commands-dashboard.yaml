@@ -20,7 +20,7 @@ data:
     {
       "uid": "security-commands",
       "title": "Commands",
-      "description": "Each command that a login session started on a Linux host, from the audit records (auditd). Source: LINDS-Kubernetes monitoring/security/.",
+      "description": "Each command that a person typed on a Linux host, from the audit records (auditd). Source: LINDS-Kubernetes monitoring/security/.",
       "tags": [
         "security",
         "commands",
@@ -58,7 +58,7 @@ data:
           "title": "All commands, all sessions",
           "type": "link",
           "icon": "dashboard",
-          "url": "/d/security-commands?var-host=$__all&var-user=.*&var-ses=.*&var-exe=.*&var-search=.*",
+          "url": "/d/security-commands?var-host=$__all&var-user=.*&var-ses=.*&var-program=.*&var-search=.*",
           "keepTime": true
         }
       ],
@@ -76,10 +76,10 @@ data:
             "query": {
               "label": "hostname",
               "refId": "LokiVariableQueryEditor-VariableQuery",
-              "stream": "{job=\"syslog\", appname=\"audisp-syslog\"}",
+              "stream": "{job=\"syslog\", appname=~\"audit-commands|audisp-syslog\"}",
               "type": 1
             },
-            "definition": "label_values({job=\"syslog\", appname=\"audisp-syslog\"}, hostname)",
+            "definition": "label_values({job=\"syslog\", appname=~\"audit-commands|audisp-syslog\"}, hostname)",
             "refresh": 2,
             "sort": 1,
             "multi": true,
@@ -116,9 +116,9 @@ data:
             "options": []
           },
           {
-            "name": "exe",
+            "name": "program",
             "label": "Program",
-            "description": "The path of the program, as a regular expression. Example: .*/curl for curl in any directory.",
+            "description": "The first word of the command line, as a regular expression. Example: sudo|su for the two.",
             "type": "textbox",
             "query": ".*",
             "current": {
@@ -130,7 +130,7 @@ data:
           {
             "name": "search",
             "label": "Text in the command",
-            "description": "Text in the command line, as a regular expression (not case-sensitive). It applies to the two tables of commands.",
+            "description": "Text in the command line, as a regular expression (not case-sensitive). It applies to the table of commands.",
             "type": "textbox",
             "query": ".*",
             "current": {
@@ -159,7 +159,7 @@ data:
           "type": "stat",
           "id": 2,
           "title": "Commands",
-          "description": "Programs that login sessions started.",
+          "description": "Commands that a person typed.",
           "gridPos": {
             "x": 0,
             "y": 1,
@@ -173,7 +173,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range]))",
+              "expr": "sum(count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range]))",
               "legendFormat": "",
               "queryType": "instant",
               "instant": true,
@@ -228,7 +228,7 @@ data:
           "type": "stat",
           "id": 3,
           "title": "Login sessions",
-          "description": "Sessions that started one command or more. A session is one login: the audit session number (ses) on one host. A cron job of a user is a session too.",
+          "description": "Sessions with one typed command or more. A session is one login: the audit session number (ses) on one host.",
           "gridPos": {
             "x": 3,
             "y": 1,
@@ -242,7 +242,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "count(sum by (hostname, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "expr": "count(sum by (hostname, ses) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range])))",
               "legendFormat": "",
               "queryType": "instant",
               "instant": true,
@@ -297,7 +297,7 @@ data:
           "type": "stat",
           "id": 4,
           "title": "As root",
-          "description": "Commands that ran as root (the effective user): a root login, or sudo.",
+          "description": "Commands that ran as root (the effective user): a root login, sudo, or a root shell.",
           "gridPos": {
             "x": 6,
             "y": 1,
@@ -311,7 +311,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | runas=\"root\" [$__range]))",
+              "expr": "sum(count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" | runas=\"root\" [$__range]))",
               "legendFormat": "",
               "queryType": "instant",
               "instant": true,
@@ -366,7 +366,7 @@ data:
           "type": "stat",
           "id": 5,
           "title": "Hosts",
-          "description": "Hosts that sent a command.",
+          "description": "Hosts on which a person typed a command.",
           "gridPos": {
             "x": 9,
             "y": 1,
@@ -380,7 +380,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "count(sum by (hostname) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "expr": "count(sum by (hostname) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range])))",
               "legendFormat": "",
               "queryType": "instant",
               "instant": true,
@@ -443,14 +443,14 @@ data:
           },
           "options": {
             "mode": "markdown",
-            "content": "Each program that a **login session** started on a Linux host (SSH, the console, and what the\nsession started, also after `sudo`). The audit rule `exec` of the Ansible role `linux_audit` records them; only\na host with `linux_audit_log_commands` on sends them.\n\n**Not here:** a program that a service or a timer started. It has no login session. A shell built-in (`cd`,\n`export`) is not a program."
+            "content": "Each command that a person **typed** at the prompt of a shell on a terminal of a Linux host (SSH or\nthe console, also after `sudo` or `su`). The Ansible role `linux_audit` sends one line for each command.\n\n**Not here:** what Ansible, a cron job, a script or `ssh host command` started; the programs that a command\nstarted; a shell built-in (`cd`, `export`). The audit log on the host has each program of a login session:\n`sudo ausearch -k exec -i`."
           }
         },
         {
           "type": "timeseries",
           "id": 7,
           "title": "Commands by host",
-          "description": "Commands on each host. An Ansible run is a tall bar: it starts some thousands of programs on a host.",
+          "description": "Typed commands on each host.",
           "gridPos": {
             "x": 0,
             "y": 5,
@@ -464,7 +464,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (hostname) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__auto]))",
+              "expr": "sum by (hostname) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__auto]))",
               "legendFormat": "{{hostname}}",
               "queryType": "range",
               "datasource": {
@@ -712,7 +712,7 @@ data:
           "type": "timeseries",
           "id": 8,
           "title": "Commands by user",
-          "description": "Commands of each login user. The login user stays the same after sudo.",
+          "description": "Typed commands of each login user. The login user stays the same after sudo.",
           "gridPos": {
             "x": 8,
             "y": 5,
@@ -726,7 +726,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (user) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__auto]))",
+              "expr": "sum by (user) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__auto]))",
               "legendFormat": "{{user}}",
               "queryType": "range",
               "datasource": {
@@ -778,7 +778,7 @@ data:
           "type": "table",
           "id": 9,
           "title": "Programs",
-          "description": "The programs that ran most. Select a program to see only its commands.",
+          "description": "The first word of the command lines that people typed most. Select a program to see only its commands.",
           "gridPos": {
             "x": 16,
             "y": 5,
@@ -796,7 +796,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "topk(25, sum by (exe) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "expr": "topk(25, sum by (program) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range])))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -811,11 +811,11 @@ data:
                   "Time": true
                 },
                 "renameByName": {
-                  "exe": "Program",
+                  "program": "Program",
                   "Value #A": "Commands"
                 },
                 "indexByName": {
-                  "exe": 0,
+                  "program": 0,
                   "Value #A": 1
                 }
               }
@@ -887,7 +887,7 @@ data:
                     "value": [
                       {
                         "title": "The commands of this program",
-                        "url": "/d/security-commands?var-exe=${__data.fields.Program}&${host:queryparam}&${user:queryparam}&${ses:queryparam}&${search:queryparam}&${__url_time_range}"
+                        "url": "/d/security-commands?var-program=${__data.fields.Program}&${host:queryparam}&${user:queryparam}&${ses:queryparam}&${search:queryparam}&${__url_time_range}"
                       }
                     ]
                   }
@@ -914,7 +914,7 @@ data:
           "type": "table",
           "id": 11,
           "title": "Login sessions",
-          "description": "One row for each login session: the 200 with the most commands, the largest first. \"Commands\" is the number of programs that the session started. Select the session number to see its commands: the link sets the host, the session and the time range of the session. A cron job of a user is a session too. Loki makes one series for each session: if the panel shows \"maximum number of series\", select fewer hosts or a shorter time range.",
+          "description": "One row for each login session with a typed command: the 200 with the most commands, the largest first. Select the session number to see its commands: the link sets the host, the session and the time range of the session.",
           "gridPos": {
             "x": 0,
             "y": 13,
@@ -932,7 +932,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "expr": "topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range])))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -940,7 +940,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "min_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `msg=audit\\((?P<t>\\d+).* tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | unwrap t [$__range]) by (hostname, user, ses) * 1000 and on (hostname, user, ses) topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "expr": "min_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" | label_format t=\"{{ __timestamp__ | unixEpoch }}\" | unwrap t [$__range]) by (hostname, user, ses) * 1000 and on (hostname, user, ses) topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range])))",
               "legendFormat": "",
               "queryType": "instant",
               "instant": true,
@@ -953,7 +953,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "max_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `msg=audit\\((?P<t>\\d+).* tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | unwrap t [$__range]) by (hostname, user, ses) * 1000 and on (hostname, user, ses) topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])))",
+              "expr": "(max_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" | label_format t=\"{{ __timestamp__ | unixEpoch }}\" | unwrap t [$__range]) by (hostname, user, ses) + 1) * 1000 and on (hostname, user, ses) topk(200, sum by (hostname, user, ses) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range])))",
               "legendFormat": "",
               "queryType": "instant",
               "instant": true,
@@ -1085,7 +1085,7 @@ data:
                     "value": [
                       {
                         "title": "The commands of this session",
-                        "url": "/d/security-commands?var-host=${__data.fields.Host}&var-ses=${__data.fields.Session}&var-user=.*&var-exe=.*&var-search=.*&from=${__data.fields[\"First command\"].numeric}&to=${__data.fields[\"Last command\"].numeric}"
+                        "url": "/d/security-commands?var-host=${__data.fields.Host}&var-ses=${__data.fields.Session}&var-user=.*&var-program=.*&var-search=.*&from=${__data.fields[\"First command\"].numeric}&to=${__data.fields[\"Last command\"].numeric}"
                       }
                     ]
                   }
@@ -1123,7 +1123,7 @@ data:
           "type": "table",
           "id": 12,
           "title": "Programs not seen before",
-          "description": "Programs that ran on a host in the time range and did not run there in the 14 days before it. The filters above do not apply to the 14 days. A host shows all its programs here until it has 14 days of commands in Loki.",
+          "description": "Programs that a person typed on a host in the time range and did not type there in the 14 days before it. The filters above do not apply to the 14 days. A host shows all its programs here until it has 14 days of commands in Loki.",
           "gridPos": {
             "x": 14,
             "y": 13,
@@ -1141,7 +1141,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "sum by (hostname, exe) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" [$__range])) unless on (hostname, exe) sum by (hostname, exe) (count_over_time({job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` [14d] offset $__range))",
+              "expr": "sum by (hostname, program) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" [$__range])) unless on (hostname, program) sum by (hostname, program) (count_over_time({job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<program>\\S+)` [14d] offset $__range))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -1157,12 +1157,12 @@ data:
                 },
                 "renameByName": {
                   "hostname": "Host",
-                  "exe": "Program",
+                  "program": "Program",
                   "Value #A": "Commands"
                 },
                 "indexByName": {
                   "hostname": 0,
-                  "exe": 1,
+                  "program": 1,
                   "Value #A": 2
                 }
               }
@@ -1256,12 +1256,12 @@ data:
           "type": "table",
           "id": 14,
           "title": "Commands",
-          "description": "Each command, newest first: who started it and the full command line. \"Login user\" is the user that logged in; \"Ran as\" is the user after sudo or su. \"Parent\" is the PID of the program that started this one. The panel reads the newest 5000 commands of the selected hosts in the time range, then applies the other filters. For older commands, make the time range shorter or open a session from \"Login sessions\".",
+          "description": "Each typed command, newest first: who typed it and the full command line. \"Login user\" is the user that logged in; \"Ran as\" is the user after sudo or su. The panel shows the newest 5000 commands that agree with the variables above. For older commands, make the time range shorter or open a session from \"Login sessions\".",
           "gridPos": {
             "x": 0,
             "y": 23,
             "w": 24,
-            "h": 16
+            "h": 18
           },
           "datasource": {
             "type": "loki",
@@ -1274,18 +1274,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "{job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=SYSCALL\" |= `key=\"exec\"` | regexp `msg=audit\\((?P<t>\\d+)\\.(?P<ms>\\d+):(?P<serial>\\d+)\\).* ppid=(?P<ppid>\\d+) pid=(?P<pid>\\d+) .* tty=(?P<tty>\\S+) ses=(?P<ses>\\d+) comm=.* exe=\"?(?P<exe>[^\" ]+).* AUID=\"(?P<user>[^\"]*)\" UID=\"[^\"]*\" GID=\"[^\"]*\" EUID=\"(?P<runas>[^\"]*)\"` | user=~\"(?i)$user\" | ses=~\"$ses\" | exe=~\"$exe\" | label_format ev=\"{{.hostname}} {{.t}}.{{.ms}}:{{.serial}}\" | line_format \"{{.exe}}\" | keep ev, hostname, user, runas, ses, tty, pid, ppid, exe",
-              "queryType": "range",
-              "maxLines": 5000,
-              "direction": "backward"
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "loki",
-                "uid": "loki"
-              },
-              "expr": "{job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=EXECVE\" | regexp `msg=audit\\((?P<t>\\d+)\\.(?P<ms>\\d+):(?P<serial>\\d+)\\): argc=\\d+ (?P<args>.*)` | line_format `{{ range $n, $arg := fromJson (printf \"[%s]\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=([0-9A-F]+)\" (regexReplaceAll \" a\\\\d+_len=\\\\d+\" (printf \" %s\" (replace \"\\\\\" \"\\\\\\\\\" .args)) \"\") \" a0=\\\"~hex~${2}\\\"\") \",\" | trimPrefix \",\")) }}{{ if $n }} {{ end }}{{ if hasPrefix \"~hex~\" $arg }}{{ regexReplaceAll \"([0-9A-F]{2})\" (trimPrefix \"~hex~\" $arg) \"%${1}\" | urldecode }}{{ else }}{{ $arg }}{{ end }}{{ end }}` | line_format `{{ regexReplaceAll \"\\\\s*\\\\n\\\\s*\" __line__ \" ⏎ \" }}` |~ `(?i)$search` | label_format ev=\"{{.hostname}} {{.t}}.{{.ms}}:{{.serial}}\" | keep ev",
+              "expr": "{job=\"syslog\", appname=\"audit-commands\", hostname=~\"$host\"} | regexp `user=(?P<user>\\S+) as=(?P<runas>\\S+) tty=(?P<tty>\\S+) ses=(?P<ses>\\S+) pid=(?P<pid>\\d+) cmd=(?P<cmd>(?P<program>\\S+).*)` | user=~\"(?i)$user\" | ses=~\"$ses\" | program=~\"$program\" | line_format \"{{.cmd}}\" |~ `(?i)$search` | keep hostname, user, runas, ses, tty, pid",
               "queryType": "range",
               "maxLines": 5000,
               "direction": "backward"
@@ -1302,27 +1291,18 @@ data:
               }
             },
             {
-              "id": "joinByField",
-              "options": {
-                "byField": "ev",
-                "mode": "inner"
-              }
-            },
-            {
               "id": "filterFieldsByName",
               "options": {
                 "include": {
                   "names": [
-                    "Time 1",
+                    "Time",
                     "hostname",
                     "user",
                     "runas",
                     "ses",
                     "tty",
                     "pid",
-                    "ppid",
-                    "exe",
-                    "Line 2"
+                    "Line"
                   ]
                 }
               }
@@ -1331,16 +1311,14 @@ data:
               "id": "organize",
               "options": {
                 "indexByName": {
-                  "Time 1": 0,
+                  "Time": 0,
                   "hostname": 1,
                   "user": 2,
                   "runas": 3,
                   "ses": 4,
                   "tty": 5,
                   "pid": 6,
-                  "ppid": 7,
-                  "exe": 8,
-                  "Line 2": 9
+                  "Line": 7
                 },
                 "renameByName": {
                   "hostname": "Host",
@@ -1349,10 +1327,7 @@ data:
                   "ses": "Session",
                   "tty": "Terminal",
                   "pid": "PID",
-                  "ppid": "Parent",
-                  "exe": "Program",
-                  "Line 2": "Command",
-                  "Time 1": "Time"
+                  "Line": "Command"
                 }
               }
             },
@@ -1475,198 +1450,13 @@ data:
               },
               {
                 "matcher": {
-                  "id": "byName",
-                  "options": "Parent"
+                  "id": "byRegexp",
+                  "options": "Session|PID"
                 },
                 "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 90
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Program"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 230
-                  }
-                ]
-              }
-            ]
-          },
-          "links": []
-        },
-        {
-          "type": "row",
-          "id": 15,
-          "title": "Search in all commands of the time range",
-          "gridPos": {
-            "x": 0,
-            "y": 39,
-            "w": 24,
-            "h": 1
-          },
-          "collapsed": false,
-          "panels": []
-        },
-        {
-          "type": "table",
-          "id": 16,
-          "title": "Command lines with the text",
-          "description": "The command lines that have the text of the variable \"Text in the command\", newest first, through the full time range (the newest 5000). This panel does not know the user: select the time of a row to see who started the command.",
-          "gridPos": {
-            "x": 0,
-            "y": 40,
-            "w": 24,
-            "h": 10
-          },
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "loki",
-                "uid": "loki"
-              },
-              "expr": "{job=\"syslog\", appname=\"audisp-syslog\", hostname=~\"$host\"} |= \"type=EXECVE\" | regexp `msg=audit\\((?P<t>\\d+)\\.(?P<ms>\\d+):(?P<serial>\\d+)\\): argc=\\d+ (?P<args>.*)` | line_format `{{ range $n, $arg := fromJson (printf \"[%s]\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=\" (regexReplaceAll \" a\\\\d+(\\\\[\\\\d+\\\\])?=([0-9A-F]+)\" (regexReplaceAll \" a\\\\d+_len=\\\\d+\" (printf \" %s\" (replace \"\\\\\" \"\\\\\\\\\" .args)) \"\") \" a0=\\\"~hex~${2}\\\"\") \",\" | trimPrefix \",\")) }}{{ if $n }} {{ end }}{{ if hasPrefix \"~hex~\" $arg }}{{ regexReplaceAll \"([0-9A-F]{2})\" (trimPrefix \"~hex~\" $arg) \"%${1}\" | urldecode }}{{ else }}{{ $arg }}{{ end }}{{ end }}` | line_format `{{ regexReplaceAll \"\\\\s*\\\\n\\\\s*\" __line__ \" ⏎ \" }}` |~ `(?i)$search` | label_format ev=\"{{.hostname}} {{.t}}.{{.ms}}:{{.serial}}\" | label_format from=\"{{ sub (int .t) 2 }}000\", to=\"{{ add (int .t) 3 }}000\" | keep hostname, from, to",
-              "queryType": "range",
-              "maxLines": 5000,
-              "direction": "backward"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "extractFields",
-              "options": {
-                "source": "labels",
-                "format": "json",
-                "replace": false,
-                "keepTime": false
-              }
-            },
-            {
-              "id": "filterFieldsByName",
-              "options": {
-                "include": {
-                  "names": [
-                    "Time",
-                    "hostname",
-                    "Line",
-                    "from",
-                    "to"
-                  ]
-                }
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "indexByName": {
-                  "Time": 0,
-                  "hostname": 1,
-                  "Line": 2,
-                  "from": 3,
-                  "to": 4
-                },
-                "renameByName": {
-                  "hostname": "Host",
-                  "Line": "Command",
-                  "from": "from",
-                  "to": "to"
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "sort": [
-                  {
-                    "field": "Time",
-                    "desc": true
-                  }
-                ]
-              }
-            }
-          ],
-          "options": {
-            "cellHeight": "sm",
-            "showHeader": true,
-            "footer": {
-              "show": false
-            }
-          },
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "align": "left",
-                "filterable": true,
-                "inspect": true
-              },
-              "noValue": ""
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Time"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 182
-                  },
                   {
                     "id": "unit",
-                    "value": "dateTimeAsLocal"
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Host"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 130
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "from|to"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hideFrom.viz",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Time"
-                },
-                "properties": [
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Who started this command",
-                        "url": "/d/security-commands?var-host=${__data.fields.Host}&var-user=.*&var-ses=.*&var-exe=.*&var-search=.*&from=${__data.fields.from}&to=${__data.fields.to}"
-                      }
-                    ]
+                    "value": "string"
                   }
                 ]
               }
