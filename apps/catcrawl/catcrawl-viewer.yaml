@@ -87,8 +87,8 @@ data:
   HOME_REGION_LABEL: Melbourne
   # The ConfigMap is read at start, so changing a value here needs a restart:
   # bump catcrawl.linds.com.au/config-revision on the Deployment below.
-  COLES_REGION_STORES: "710=Sydney CBD,4960=Broken Hill,7842=Melbourne CBD,594=Mildura,4461=Brisbane CBD,4536=Cairns,4487=Mount Isa,357=Perth CBD,324=Broome,4964=Adelaide CBD,456=Port Augusta,7505=Hobart,7562=Launceston,460=Darwin,418=Alice Springs,4787=Canberra"
-  WOW_REGION_STORES: "1248=Sydney CBD,5662=Broken Hill,3304=Melbourne CBD,5674=Mildura,2596=Brisbane CBD,2537=Cairns,2539=Mount Isa,4365=Perth CBD,4304=Broome,5317=Adelaide CBD,5601=Port Augusta,7012=Hobart,7220=Launceston,5652=Darwin,5604=Alice Springs,1073=Canberra"
+  COLES_REGION_STORES: "710=Sydney,4960=Broken Hill,594=Mildura,4461=Brisbane,4536=Cairns,4487=Mount Isa,357=Perth,324=Broome,4964=Adelaide,456=Port Augusta,7505=Hobart,7562=Launceston,460=Darwin,418=Alice Springs,4787=Canberra"
+  WOW_REGION_STORES: "1248=Sydney,5662=Broken Hill,5674=Mildura,2596=Brisbane,2537=Cairns,2539=Mount Isa,4365=Perth,4304=Broome,5317=Adelaide,5601=Port Augusta,7012=Hobart,7220=Launceston,5652=Darwin,5604=Alice Springs,1073=Canberra"
   # The index holds both catalogues in memory. The crawls are weekly, so this
   # exists to pick up a manually triggered crawl without a restart, not to keep
   # up with anything.
@@ -150,10 +150,6 @@ spec:
               valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_USER } }
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PASSWORD } }
-            # Turns on the decisions about matches; see viewer-curator-token.yaml.
-            # Without the secret the viewer only reads.
-            - name: ADMIN_TOKEN
-              valueFrom: { secretKeyRef: { name: catcrawl-viewer-curator, key: token, optional: true } }
           ports:
             - name: http
               containerPort: 3000
