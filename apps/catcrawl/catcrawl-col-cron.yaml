@@ -96,8 +96,8 @@ spec:
                 # Produce only, because that fits in one attempt: about eleven pages for a
                 # store, about 910 pages for a run.
                 #
-                # CAUTION: COLES_REGION_STORES in catcrawl-viewer.yaml is the same list.
-                # Change the two together.
+                # CAUTION: COLES_REGION_STORES in catcrawl-viewer.yaml has these store
+                # numbers too. Change the two together.
                 - name: CAT_EXTRA_STORES
                   value: "710=Sydney CBD,4960=Broken Hill,7842=Melbourne CBD,594=Mildura,4461=Brisbane CBD,4536=Cairns,4487=Mount Isa,357=Perth CBD,324=Broome,4964=Adelaide CBD,456=Port Augusta,7505=Hobart,7562=Launceston,460=Darwin,418=Alice Springs,4787=Canberra"
                 - name: CAT_EXTRA_CATEGORIES

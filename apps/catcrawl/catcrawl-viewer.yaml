@@ -81,9 +81,10 @@ data:
   WOW_STORE_ID: "3161"
 
   # The regions the viewer can show prices for, and the home stores' label.
-  # These are the crawlers' own CAT_EXTRA_STORES strings, joined on the label,
-  # and must stay identical to them: a store listed here but not crawled shows
-  # as a region with no prices, and one crawled but not listed is never shown.
+  # The store numbers are those of the crawlers' CAT_EXTRA_STORES. The two lists
+  # here are joined on the label, so a place must have one name in both. A store
+  # that is not crawled shows as a region with no prices. The second Melbourne
+  # store of each crawler is left out: its prices are those of the home store.
   HOME_REGION_LABEL: Melbourne
   # The ConfigMap is read at start, so changing a value here needs a restart:
   # bump catcrawl.linds.com.au/config-revision on the Deployment below.
@@ -117,7 +118,7 @@ spec:
       annotations:
         # Bump with any change to the ConfigMap above, which is read only at
         # start: this is what restarts the viewer to pick it up.
-        catcrawl.linds.com.au/config-revision: "2026-12-22"
+        catcrawl.linds.com.au/config-revision: "2026-12-23"
       labels:
         app: catcrawl-viewer
     spec:
