@@ -150,6 +150,10 @@ spec:
               valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_USER } }
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PASSWORD } }
+            # Turns on the decisions about matches; see viewer-curator-token.yaml.
+            # Without the secret the viewer only reads.
+            - name: ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: catcrawl-viewer-curator, key: token, optional: true } }
           ports:
             - name: http
               containerPort: 3000

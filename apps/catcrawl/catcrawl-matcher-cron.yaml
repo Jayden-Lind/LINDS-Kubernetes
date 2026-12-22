@@ -1,0 +1,114 @@
+# The weekly matching job of catcrawl-viewer. It learns which Coles and Woolworths
+# products are the same, and finds similar products at each store. The README of the
+# catcrawl-viewer repository describes it.
+#
+# The deploy step of that repository writes both image tags here and in
+# catcrawl-viewer.yaml. Do not change them by hand.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: catcrawl-matcher
+  namespace: default
+spec:
+  # Thursdays at 10:30 UTC, after the crawls of Wednesday and the vacuum at 09:00.
+  # CAUTION: If you change the schedule of the vacuum, change this one too.
+  schedule: "30 10 * * 4"
+  concurrencyPolicy: Forbid
+  # A slot missed by more than six hours is skipped; see catcrawl-col-cron.yaml.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A run takes a few minutes.
+      activeDeadlineSeconds: 3600
+      backoffLimit: 1
+      # A failed Job keeps KubeJobFailed firing until it is deleted.
+      ttlSecondsAfterFinished: 172800
+      template:
+        spec:
+          activeDeadlineSeconds: 1500
+          restartPolicy: Never
+          # At the site of the database, as catcrawl-viewer: the export reads both
+          # catalogues in full.
+          nodeSelector:
+            datacenter: jd
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            # The three steps share the files in /work.
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: export
+              image: ghcr.io/jayden-lind/catcrawl-viewer:3034b8ae65b0c8c2efc5a1c2e6d5dec0c23065b9
+              command: ["/usr/local/bin/matchjob", "export", "/work"]
+              envFrom: &databases
+                - configMapRef:
+                    name: catcrawl-viewer-databases
+              env: &login
+                - name: DB_HOST
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_HOST } }
+                - name: DB_PORT
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PORT } }
+                - name: DB_USER
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_USER } }
+                - name: DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PASSWORD } }
+              resources: &small
+                requests:
+                  cpu: "100m"
+                  memory: "384Mi"
+                limits:
+                  cpu: "2"
+                  memory: "1Gi"
+              securityContext: &locked
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts: &work
+                - name: work
+                  mountPath: /work
+            # The learned step. It gets no login: it only reads and writes files.
+            - name: match
+              image: ghcr.io/jayden-lind/catcrawl-matcher:3034b8ae65b0c8c2efc5a1c2e6d5dec0c23065b9
+              args: ["/work"]
+              env:
+                # The number of processors in the limit below. Without it the
+                # libraries start a thread for each processor of the node.
+                - name: OMP_NUM_THREADS
+                  value: "3"
+              resources:
+                requests:
+                  cpu: "500m"
+                  memory: "2Gi"
+                limits:
+                  cpu: "3"
+                  memory: "3Gi"
+              securityContext: *locked
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: record
+              image: ghcr.io/jayden-lind/catcrawl-viewer:3034b8ae65b0c8c2efc5a1c2e6d5dec0c23065b9
+              command: ["/usr/local/bin/matchjob", "record", "/work"]
+              envFrom: *databases
+              env: *login
+              resources: *small
+              securityContext: *locked
+              volumeMounts: *work
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: 256Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
