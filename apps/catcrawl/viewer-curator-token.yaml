@@ -1,0 +1,40 @@
+# The token that lets a person decide which products are the same, on
+# catcrawl.linds.com.au/#/review. It is generated in the cluster once, so it is not
+# in git or in Vault. To read it:
+#   kubectl -n default get secret catcrawl-viewer-curator -o jsonpath='{.data.token}' | base64 -d
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: catcrawl-viewer-curator
+  namespace: default
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  # A person types it, so no symbols.
+  length: 24
+  digits: 6
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: catcrawl-viewer-curator
+  namespace: default
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  # A new token would sign out the person who has the old one.
+  refreshPolicy: CreatedOnce
+  target:
+    name: catcrawl-viewer-curator
+    template:
+      data:
+        token: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: catcrawl-viewer-curator
