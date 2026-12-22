@@ -93,6 +93,9 @@ data:
   # exists to pick up a manually triggered crawl without a restart, not to keep
   # up with anything.
   MATCH_INDEX_REFRESH: 1h
+  # The ingress controller has an address in the pod range. The viewer takes the
+  # address of a visitor from it, so each visitor has a request budget.
+  TRUSTED_PROXIES: 10.244.0.0/16
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -114,7 +117,7 @@ spec:
       annotations:
         # Bump with any change to the ConfigMap above, which is read only at
         # start: this is what restarts the viewer to pick it up.
-        catcrawl.linds.com.au/config-revision: "2026-10-31"
+        catcrawl.linds.com.au/config-revision: "2026-12-22"
       labels:
         app: catcrawl-viewer
     spec:
