@@ -36,20 +36,19 @@ regular expressions; `.*` is all.
 | Keycloak | Logins by client, failures by reason, the other events, and the changes made through the admin API. |
 | Argo CD, Grafana and Vault | Argo CD logins through Keycloak and with a local account, Grafana's refused logins, and what Vault does not log. |
 
-**Commands** (uid `security-commands`) shows each program that a login
-session started on a Linux host: who started it, as which user, and the full
-command line. The data is the audit records with the key `exec`
-(LINDS-Ansible role `linux_audit`). Only a host with
-`linux_audit_log_commands` on sends them. The variables Host, Login user,
-Session, Program and Text in the command filter the panels; all but Host are
-regular expressions.
+**Commands** (uid `security-commands`) shows each command that a person
+typed at the prompt of a shell on a terminal of a Linux host: who typed it,
+as which user, and the full command line. The data is the lines of the
+program `audit-commands` (LINDS-Ansible role `linux_audit`): one line for
+each typed command. Only a host with `linux_audit_log_commands` on sends
+them. The variables Host, Login user, Session, Program and Text in the
+command filter the panels; all but Host are regular expressions.
 
 | Block | What it shows |
 |---|---|
-| Commands in the time range | The number of commands, of login sessions and of commands as root; commands over time for each host and each login user; the programs that ran most |
-| Sessions and new programs | One row for each login session (host, login user, first and last command, number of commands). The session number is a link: it shows the commands of that session only. "Programs not seen before" shows the programs that ran on a host in the time range and not in the 14 days before |
-| Each command | The newest 5,000 commands: time, host, login user, the user after sudo, session, terminal, PID, parent PID, program and command line |
-| Search in all commands of the time range | The command lines that have the text of the variable "Text in the command". The time of a row is a link: it shows who started the command |
+| Commands in the time range | The number of commands, of login sessions and of commands as root; commands over time for each host and each login user; the programs that people typed most |
+| Sessions and new programs | One row for each login session (host, login user, first and last command, number of commands). The session number is a link: it shows the commands of that session only. "Programs not seen before" shows the programs that a person typed on a host in the time range and not in the 14 days before |
+| Each command | The newest 5,000 commands that agree with the variables: time, host, login user, the user after sudo, session, terminal, PID and command line |
 
 How to read it:
 
@@ -191,18 +190,14 @@ Keycloak writes its login events because of `additionalOptions` in
 - The audit alerts do not read the changes that `dpkg` makes, and the keys
   `cron` and `systemd-units` have no alert. `CronChanged` reads the log of
   cron.
-- The Commands dashboard does not show a program that a service or a timer
-  started (it has no login session), or a shell built-in such as `cd`. It
-  has no alerts.
-- A cron job of a user is a login session for auditd. A host where root logs
-  in directly and has a cron job each minute makes about 1,700 sessions a
-  day. Loki makes one series for each session and stops a query at
-  `max_query_series` (10,000, `applications/monitoring-loki.yaml`). If the
-  two session panels show "maximum number of series", select fewer hosts or
-  a shorter time range.
-- In usual operation a host that does not record commands sends no audit
-  line. A rule cannot tell that the audit lines of one host stopped while
-  its other logs continue.
+- The Commands dashboard shows only what a person typed at the prompt of a
+  shell on a terminal. It does not show what Ansible, a cron job, a script
+  or `ssh host command` started, the programs that a command started, or a
+  shell built-in such as `cd`. The audit log on the host has each program of
+  a login session (`sudo ausearch -k exec -i`). The dashboard has no alerts.
+- In usual operation a host sends an audit line only when a person types a
+  command or a watched file changes. A rule cannot tell that the audit lines
+  of one host stopped while its other logs continue.
   `LogSourceSilent` tells when all the logs of a host stop.
 - The "new" panels of the SSH section compare with the 14 days before the
   time range. Loki keeps 30 days, so they are right for a time range of up to
