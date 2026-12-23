@@ -1,0 +1,114 @@
+# The weekly job that finds the packs that got smaller. It learns from what a person
+# answered on catcrawl.linds.com.au/#/shrink-review. The README of the catcrawl-viewer
+# repository describes it.
+#
+# The deploy step of that repository writes the image tags. Do not change them by hand.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: catcrawl-shrink
+  namespace: default
+spec:
+  # Thursdays at 11:30 UTC, an hour after catcrawl-matcher, because it reads the matches.
+  schedule: "30 11 * * 4"
+  concurrencyPolicy: Forbid
+  # A slot missed by more than six hours is skipped; see catcrawl-col-cron.yaml.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A run takes a few minutes.
+      activeDeadlineSeconds: 3600
+      backoffLimit: 1
+      # A failed Job keeps KubeJobFailed firing until it is deleted.
+      ttlSecondsAfterFinished: 172800
+      template:
+        spec:
+          activeDeadlineSeconds: 1500
+          restartPolicy: Never
+          # At the site of the database, as catcrawl-viewer: the export reads both
+          # catalogues in full.
+          nodeSelector:
+            datacenter: jd
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            # The three steps share the files in /work.
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: export
+              image: ghcr.io/jayden-lind/catcrawl-viewer:746cb9146a27a4a30620fb8deb26a4c53053302b
+              command: ["/usr/local/bin/shrinkjob", "export", "/work"]
+              envFrom: &databases
+                - configMapRef:
+                    name: catcrawl-viewer-databases
+              env: &login
+                - name: DB_HOST
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_HOST } }
+                - name: DB_PORT
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PORT } }
+                - name: DB_USER
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_USER } }
+                - name: DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PASSWORD } }
+              resources: &small
+                requests:
+                  cpu: "100m"
+                  memory: "384Mi"
+                limits:
+                  cpu: "2"
+                  memory: "1Gi"
+              securityContext: &locked
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts: &work
+                - name: work
+                  mountPath: /work
+            # The learned step. It gets no login: it only reads and writes files.
+            - name: learn
+              image: ghcr.io/jayden-lind/catcrawl-matcher:746cb9146a27a4a30620fb8deb26a4c53053302b
+              # The image starts the matcher by itself, so this names another program.
+              command: ["python", "-m", "shrink", "/work"]
+              env:
+                # The number of processors in the limit below. Without it the
+                # libraries start a thread for each processor of the node.
+                - name: OMP_NUM_THREADS
+                  value: "3"
+              resources:
+                requests:
+                  cpu: "500m"
+                  memory: "2Gi"
+                limits:
+                  cpu: "3"
+                  memory: "3Gi"
+              securityContext: *locked
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: record
+              image: ghcr.io/jayden-lind/catcrawl-viewer:746cb9146a27a4a30620fb8deb26a4c53053302b
+              command: ["/usr/local/bin/shrinkjob", "record", "/work"]
+              envFrom: *databases
+              env: *login
+              resources: *small
+              securityContext: *locked
+              volumeMounts: *work
+          volumes:
+            # The whole price history of three stores is about 190 MB.
+            - name: work
+              emptyDir:
+                sizeLimit: 768Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
