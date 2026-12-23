@@ -30,7 +30,7 @@ spec:
         - name: ghcr-pull-secret
       containers:
         - name: migrate
-          image: ghcr.io/jayden-lind/catcrawl-viewer:c52587a9e83a0b7dcf57e2c6c45e066428b1b27a
+          image: ghcr.io/jayden-lind/catcrawl-viewer:6b7dbf93cb78d2907d5d6f8f3bc419e05ffc8887
           imagePullPolicy: Always
           command: ["/usr/local/bin/migrate", "up"]
           env:
@@ -133,7 +133,7 @@ spec:
         datacenter: jd
       containers:
         - name: catcrawl-viewer
-          image: ghcr.io/jayden-lind/catcrawl-viewer:c52587a9e83a0b7dcf57e2c6c45e066428b1b27a
+          image: ghcr.io/jayden-lind/catcrawl-viewer:6b7dbf93cb78d2907d5d6f8f3bc419e05ffc8887
           imagePullPolicy: Always
           envFrom:
             - configMapRef:
