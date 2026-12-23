@@ -45,7 +45,7 @@ spec:
               type: RuntimeDefault
           initContainers:
             - name: export
-              image: ghcr.io/jayden-lind/catcrawl-viewer:a91514e85afd93d262dc3d1b8b61bef4e9755f91
+              image: ghcr.io/jayden-lind/catcrawl-viewer:7d4f6b166c791a7e81508ca8cccc51bcc4f7892f
               command: ["/usr/local/bin/matchjob", "export", "/work"]
               envFrom: &databases
                 - configMapRef:
@@ -76,7 +76,7 @@ spec:
                   mountPath: /work
             # The learned step. It gets no login: it only reads and writes files.
             - name: match
-              image: ghcr.io/jayden-lind/catcrawl-matcher:a91514e85afd93d262dc3d1b8b61bef4e9755f91
+              image: ghcr.io/jayden-lind/catcrawl-matcher:7d4f6b166c791a7e81508ca8cccc51bcc4f7892f
               args: ["/work"]
               env:
                 # The number of processors in the limit below. Without it the
@@ -98,7 +98,7 @@ spec:
                   mountPath: /tmp
           containers:
             - name: record
-              image: ghcr.io/jayden-lind/catcrawl-viewer:a91514e85afd93d262dc3d1b8b61bef4e9755f91
+              image: ghcr.io/jayden-lind/catcrawl-viewer:7d4f6b166c791a7e81508ca8cccc51bcc4f7892f
               command: ["/usr/local/bin/matchjob", "record", "/work"]
               envFrom: *databases
               env: *login
