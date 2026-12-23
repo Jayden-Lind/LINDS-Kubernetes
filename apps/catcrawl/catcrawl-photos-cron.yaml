@@ -1,0 +1,68 @@
+# The weekly job that keeps the photos of packs in the viewer's database. A store puts
+# the photo of a smaller pack at the address of the old one, so this is the only copy.
+# The README of the catcrawl-viewer repository describes it.
+#
+# The deploy step of that repository writes the image tag. Do not change it by hand.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: catcrawl-photos
+  namespace: default
+spec:
+  # Wednesdays at 10:00 UTC, after the crawls of the day: a product that is new or has
+  # another name this week is then known.
+  schedule: "0 10 * * 3"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # The first run looks at every product and takes about five hours. The job stops by
+      # itself after eight, and goes on in the next week.
+      activeDeadlineSeconds: 32400
+      backoffLimit: 1
+      # A failed Job keeps KubeJobFailed firing until it is deleted.
+      ttlSecondsAfterFinished: 172800
+      template:
+        spec:
+          restartPolicy: Never
+          # At the site of the database, as catcrawl-viewer.
+          nodeSelector:
+            datacenter: jd
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: photos
+              image: ghcr.io/jayden-lind/catcrawl-viewer:6afc6be90f4e185d4bf9bd9ffce2d9e61d5da41b
+              command: ["/usr/local/bin/photojob", "run", "-for", "8h"]
+              envFrom:
+                - configMapRef:
+                    name: catcrawl-viewer-databases
+              env:
+                - name: DB_HOST
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_HOST } }
+                - name: DB_PORT
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PORT } }
+                - name: DB_USER
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_USER } }
+                - name: DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PASSWORD } }
+              resources:
+                requests:
+                  cpu: "50m"
+                  memory: "384Mi"
+                limits:
+                  cpu: "1"
+                  memory: "1Gi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
