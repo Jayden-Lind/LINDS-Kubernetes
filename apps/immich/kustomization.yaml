@@ -13,3 +13,8 @@ configMapGenerator:
   - name: immich-auto-stack-script
     files:
       - immich-auto-stack.py
+  # The ExifTool configuration of the job workers. A change of the file gives a
+  # new name, so the workers restart and read it.
+  - name: immich-exiftool-config
+    files:
+      - .ExifTool_config=immich-exiftool-config.pl
