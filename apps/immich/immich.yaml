@@ -536,6 +536,9 @@ spec:
             value: Australia/Melbourne
           - name: IMMICH_CONFIG_FILE
             value: /immich-config/immich.json
+          # ExifTool reads .ExifTool_config in this directory.
+          - name: EXIFTOOL_HOME
+            value: /exiftool-config
           - name: NODE_EXTRA_CA_CERTS
             value: /etc/ssl/linds/ca.crt
           image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
@@ -583,6 +586,9 @@ spec:
           - mountPath: /immich-config
             name: immich-config
             readOnly: true
+          - mountPath: /exiftool-config
+            name: exiftool-config
+            readOnly: true
           - mountPath: /etc/ssl/linds
             name: linds-ca
             readOnly: true
@@ -598,6 +604,9 @@ spec:
             name: immich-config-template
         - name: immich-config
           emptyDir: {}
+        - name: exiftool-config
+          configMap:
+            name: immich-exiftool-config
         - name: linds-ca
           secret:
             secretName: linds-ca-cert
@@ -718,6 +727,9 @@ spec:
             value: Australia/Melbourne
           - name: IMMICH_CONFIG_FILE
             value: /immich-config/immich.json
+          # ExifTool reads .ExifTool_config in this directory.
+          - name: EXIFTOOL_HOME
+            value: /exiftool-config
           - name: NODE_EXTRA_CA_CERTS
             value: /etc/ssl/linds/ca.crt
           image: ghcr.io/immich-app/immich-server:v4@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
@@ -756,6 +768,9 @@ spec:
           - mountPath: /immich-config
             name: immich-config
             readOnly: true
+          - mountPath: /exiftool-config
+            name: exiftool-config
+            readOnly: true
           - mountPath: /etc/ssl/linds
             name: linds-ca
             readOnly: true
@@ -771,6 +786,9 @@ spec:
             name: immich-config-template
         - name: immich-config
           emptyDir: {}
+        - name: exiftool-config
+          configMap:
+            name: immich-exiftool-config
         - name: linds-ca
           secret:
             secretName: linds-ca-cert
