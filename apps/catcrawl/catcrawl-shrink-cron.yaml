@@ -43,7 +43,7 @@ spec:
               type: RuntimeDefault
           initContainers:
             - name: export
-              image: ghcr.io/jayden-lind/catcrawl-viewer:b9b956649591c5f1d552c9d5429fa85d7d3edab5
+              image: ghcr.io/jayden-lind/catcrawl-viewer:6813d84f7067beff70b0ec0cabba547b7ceff0e9
               command: ["/usr/local/bin/shrinkjob", "export", "/work"]
               envFrom: &databases
                 - configMapRef:
@@ -74,7 +74,7 @@ spec:
                   mountPath: /work
             # The learned step. It gets no login: it only reads and writes files.
             - name: learn
-              image: ghcr.io/jayden-lind/catcrawl-matcher:b9b956649591c5f1d552c9d5429fa85d7d3edab5
+              image: ghcr.io/jayden-lind/catcrawl-matcher:6813d84f7067beff70b0ec0cabba547b7ceff0e9
               # The image starts the matcher by itself, so this names another program.
               command: ["python", "-m", "shrink", "/work"]
               env:
@@ -97,7 +97,7 @@ spec:
                   mountPath: /tmp
           containers:
             - name: record
-              image: ghcr.io/jayden-lind/catcrawl-viewer:b9b956649591c5f1d552c9d5429fa85d7d3edab5
+              image: ghcr.io/jayden-lind/catcrawl-viewer:6813d84f7067beff70b0ec0cabba547b7ceff0e9
               command: ["/usr/local/bin/shrinkjob", "record", "/work"]
               envFrom: *databases
               env: *login
