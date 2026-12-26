@@ -15,7 +15,11 @@ spec:
   # Wednesdays at 04:00, two hours after the Coles crawl starts. They write to
   # different databases and could overlap safely, but staggering them keeps one
   # weekly spike on the Postgres cluster rather than two at once.
-  schedule: "0 4 * * 3"
+  #
+  # Wednesday, and one retry on Thursday. The run on Thursday reads the database
+  # first and stops at once if the crawl of Wednesday is whole; see
+  # SKIP_IF_CRAWLED_WITHIN below.
+  schedule: "0 4 * * 3,4"
   concurrencyPolicy: Forbid        # never overlap two crawls
   # A slot missed by more than six hours is skipped, not run late, so that a
   # change of schedule cannot start a run for a slot already past; see
@@ -31,6 +35,19 @@ spec:
       # 11 hours.
       activeDeadlineSeconds: 3600
       backoffLimit: 1
+      # Exit code 1 ends the Job: the crawler failed or the store refused it, and
+      # a second try after some seconds asks the store again. The run on Thursday
+      # is the retry. A Pod that was killed or evicted is tried again.
+      podFailurePolicy:
+        rules:
+          - action: Ignore
+            onPodConditions:
+              - type: DisruptionTarget
+          - action: FailJob
+            onExitCodes:
+              containerName: catcrawl-aldi
+              operator: In
+              values: [1]
       # Delete the Job 48h after it finishes, successful or not.
       # kube_job_failed is derived from the Job object, so without this a failed
       # run leaves a tombstone that keeps the alert firing until three more runs
@@ -81,6 +98,10 @@ spec:
                 # change.
                 - name: DB_NAME
                   value: catcrawl-aldi
+                # Do nothing if there is a whole crawl from this time: one day, the 6
+                # hours that a run can start late, and one more.
+                - name: SKIP_IF_CRAWLED_WITHIN
+                  value: "31h"
                 # There is deliberately no CAT_STORE_ID. Aldi prices
                 # nationally — see the crawler's README — so unlike the other
                 # two there is nothing to nominate.

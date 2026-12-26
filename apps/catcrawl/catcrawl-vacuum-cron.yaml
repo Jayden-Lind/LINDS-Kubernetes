@@ -11,14 +11,14 @@ metadata:
   name: catcrawl-vacuum
   namespace: default
 spec:
-  # Thursdays at 09:00 UTC, after the latest time that a crawl can still write
-  # (Thursday 06:00: the Coles crawl starts on Wednesday at 05:00 and its Job
-  # can run for 25 hours) and well after the nightly base backup of PostgreSQL
-  # at 00:00.
+  # Fridays at 09:00 UTC, after the latest time that a crawl can still write
+  # (Friday 06:00: the retry of the Coles crawl starts on Thursday at 05:00 and
+  # its Job can run for 25 hours) and well after the nightly base backup of
+  # PostgreSQL at 00:00.
   # CAUTION: If you change the schedule or the deadline of a crawl, change this
   # schedule too.
   # No timeZone, as in the three crawl CronJobs: all four use UTC.
-  schedule: "0 9 * * 4"
+  schedule: "0 9 * * 5"
   # A vacuum that wedges must not stack up behind itself. See also the
   # activeDeadlineSeconds below — Forbid alone would let one stuck run block
   # every week after it, which is what CatcrawlVacuumNotScheduled watches for.
