@@ -40,7 +40,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: photos
-              image: ghcr.io/jayden-lind/catcrawl-viewer:43462c57cd4a437bad17ead4da9694c62aaf64ca
+              image: ghcr.io/jayden-lind/catcrawl-viewer:68a2346fc41ae9e885fc664b4a90bb665f929d34
               command: ["/usr/local/bin/photojob", "run", "-for", "8h"]
               envFrom:
                 - configMapRef:
