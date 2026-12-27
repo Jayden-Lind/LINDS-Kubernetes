@@ -1,0 +1,116 @@
+# The weekly job that says which products are likely on special soon. It learns from the
+# price history, and it scores what it said before. The README of the catcrawl-viewer
+# repository describes it.
+#
+# The deploy step of that repository writes the image tags. Do not change them by hand.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: catcrawl-forecast
+  namespace: default
+spec:
+  # Thursdays at 12:30 UTC, after the crawls and an hour after catcrawl-shrink.
+  # CAUTION: The job scores itself as on the Thursdays before. For another day, change
+  # JOB in matcher/forecast/weeks.py too.
+  schedule: "30 12 * * 4"
+  concurrencyPolicy: Forbid
+  # A slot missed by more than six hours is skipped; see catcrawl-col-cron.yaml.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A run takes a few minutes.
+      activeDeadlineSeconds: 3600
+      backoffLimit: 1
+      # A failed Job keeps KubeJobFailed firing until it is deleted.
+      ttlSecondsAfterFinished: 172800
+      template:
+        spec:
+          activeDeadlineSeconds: 1500
+          restartPolicy: Never
+          # At the site of the database, as catcrawl-viewer: the export reads both
+          # catalogues in full.
+          nodeSelector:
+            datacenter: jd
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            # The three steps share the files in /work.
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: export
+              image: ghcr.io/jayden-lind/catcrawl-viewer:cf776619553aa537c5017f37f697d9a8fe65ba2e
+              command: ["/usr/local/bin/forecastjob", "export", "/work"]
+              envFrom: &databases
+                - configMapRef:
+                    name: catcrawl-viewer-databases
+              env: &login
+                - name: DB_HOST
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_HOST } }
+                - name: DB_PORT
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PORT } }
+                - name: DB_USER
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_USER } }
+                - name: DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: catcrawl-coles-env-secret, key: DB_PASSWORD } }
+              resources: &small
+                requests:
+                  cpu: "100m"
+                  memory: "384Mi"
+                limits:
+                  cpu: "2"
+                  memory: "1Gi"
+              securityContext: &locked
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts: &work
+                - name: work
+                  mountPath: /work
+            # The learned step. It gets no login: it only reads and writes files.
+            - name: learn
+              image: ghcr.io/jayden-lind/catcrawl-matcher:cf776619553aa537c5017f37f697d9a8fe65ba2e
+              # The image starts the matcher by itself, so this names another program.
+              command: ["python", "-m", "forecast", "/work"]
+              env:
+                # The number of processors in the limit below. Without it the
+                # libraries start a thread for each processor of the node.
+                - name: OMP_NUM_THREADS
+                  value: "3"
+              resources:
+                requests:
+                  cpu: "500m"
+                  memory: "1536Mi"
+                limits:
+                  cpu: "3"
+                  memory: "2Gi"
+              securityContext: *locked
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: record
+              image: ghcr.io/jayden-lind/catcrawl-viewer:cf776619553aa537c5017f37f697d9a8fe65ba2e
+              command: ["/usr/local/bin/forecastjob", "record", "/work"]
+              envFrom: *databases
+              env: *login
+              resources: *small
+              securityContext: *locked
+              volumeMounts: *work
+          volumes:
+            # The price history of Coles and Woolworths is about 40 MB.
+            - name: work
+              emptyDir:
+                sizeLimit: 512Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
