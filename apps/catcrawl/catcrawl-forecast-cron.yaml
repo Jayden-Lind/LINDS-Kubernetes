@@ -45,7 +45,7 @@ spec:
               type: RuntimeDefault
           initContainers:
             - name: export
-              image: ghcr.io/jayden-lind/catcrawl-viewer:6bb2d9818e8c94c60e036f900d0b9526ac8db688
+              image: ghcr.io/jayden-lind/catcrawl-viewer:12a2059ab483aa8ef43978712b9026bac765514a
               command: ["/usr/local/bin/forecastjob", "export", "/work"]
               envFrom: &databases
                 - configMapRef:
@@ -76,7 +76,7 @@ spec:
                   mountPath: /work
             # The learned step. It gets no login: it only reads and writes files.
             - name: learn
-              image: ghcr.io/jayden-lind/catcrawl-matcher:6bb2d9818e8c94c60e036f900d0b9526ac8db688
+              image: ghcr.io/jayden-lind/catcrawl-matcher:12a2059ab483aa8ef43978712b9026bac765514a
               # The image starts the matcher by itself, so this names another program.
               command: ["python", "-m", "forecast", "/work"]
               env:
@@ -99,7 +99,7 @@ spec:
                   mountPath: /tmp
           containers:
             - name: record
-              image: ghcr.io/jayden-lind/catcrawl-viewer:6bb2d9818e8c94c60e036f900d0b9526ac8db688
+              image: ghcr.io/jayden-lind/catcrawl-viewer:12a2059ab483aa8ef43978712b9026bac765514a
               command: ["/usr/local/bin/forecastjob", "record", "/work"]
               envFrom: *databases
               env: *login
