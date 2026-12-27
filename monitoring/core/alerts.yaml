@@ -454,7 +454,7 @@ spec:
             summary: "Prometheus rule evaluation slow"
             description: "Prometheus rule group {{ $labels.rule_group }} evaluation is taking {{ $value | humanizeDuration }} at P90."
 
-    # catcrawl is a weekly CronJob (0 2 * * 3). It reports its own outcome to the
+    # catcrawl is a weekly CronJob (0 2 * * 3,4: Thursday is a retry). It reports its own outcome to the
     # Pushgateway; the alerts that answer "did it run at all" come from
     # kube-state-metrics instead, because a job that panics, is OOM-killed or
     # never starts pushes nothing and cannot report on itself.
@@ -544,7 +544,7 @@ spec:
         - alert: CatcrawlMetricsMissing
           # Fires if the Pushgateway has no series of the crawl. Without it, the
           # crawl alerts would go quiet.
-          # Only on Wednesdays (UTC), the day of the crawl (0 2 * * 3).
+          # Only on Wednesdays (UTC), the day of the crawl.
           expr: absent(catcrawl_run_timestamp_seconds{job="catcrawl"}) and on() (day_of_week() == 3)
           # Long enough to cover a deploy: these series do not exist until the
           # first crawl pushes them, so this fires once after initial rollout and
@@ -558,7 +558,7 @@ spec:
             summary: "catcrawl metrics are absent from the Pushgateway"
             description: "No catcrawl metrics are present on crawl day (Wednesday). The Pushgateway may have restarted and lost its state, and today's run has not repopulated it — the crawl alerts are blind until it does."
 
-    # catcrawl-coles is a weekly CronJob (0 5 * * 3) that scrapes coles.com.au
+    # catcrawl-coles is a weekly CronJob (0 5 * * 3,4: Thursday is a retry) that scrapes coles.com.au
     # through a headless Chrome, because the mobile API it used to call is now
     # blocked by Imperva. It reports its own outcome to the Pushgateway; the
     # alerts that answer "did it run at all" come from kube-state-metrics
@@ -752,7 +752,7 @@ spec:
             description: "The Aldi crawl failed. Check `kubectl logs -n default job/{{ $labels.job_name }}` — likely causes are the database being unreachable, a failed migration, or Aldi changing its page payload."
 
         - alert: AldiCrawlNotScheduled
-          # Weekly (0 4 * * 3); 8 days means a schedule was missed entirely.
+          # Weekly (0 4 * * 3,4: Thursday is a retry); 8 days means a schedule was missed entirely.
           expr: time() - kube_cronjob_status_last_schedule_time{namespace="default", cronjob="catcrawl-aldi-scheduler"} > 691200
           for: 30m
           labels:

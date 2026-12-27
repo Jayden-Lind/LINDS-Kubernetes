@@ -10,7 +10,11 @@ spec:
   # changes the order of its listings, and the crawl gets fewer products. A
   # crawl takes about five and a half hours. catcrawl-vacuum-cron.yaml runs
   # after it.
-  schedule: "0 5 * * 3"
+  #
+  # Wednesday, and one retry on Thursday. The run on Thursday reads the database
+  # first and stops at once if the crawl of Wednesday is whole; see
+  # SKIP_IF_CRAWLED_WITHIN below.
+  schedule: "0 5 * * 3,4"
   concurrencyPolicy: Forbid        # never overlap two crawls
   # A slot that was missed by more than six hours does not run.
   # Without a deadline, a change of the schedule can start an old slot at once.
@@ -22,10 +26,10 @@ spec:
       # The limit for the whole Job: two attempts of 12 h, the pause of 20 minutes
       # before a retry, and a margin. The limit for one attempt is on the Pod below.
       #
-      # CAUTION: catcrawl-coles has two windows that agree with these numbers
-      # (attempt.Window, and previousCrawlSpan in pkg/store/discontinued.go). If
-      # you raise a deadline, change them and the schedule of
-      # catcrawl-vacuum-cron.yaml too.
+      # CAUTION: catcrawl-coles has three windows that agree with these numbers:
+      # attempt.Window and attempt.CrashRetryWindow, and previousCrawlSpan in
+      # pkg/store/discontinued.go. If you raise a deadline, change them and the
+      # schedule of catcrawl-vacuum-cron.yaml too.
       activeDeadlineSeconds: 90000
       backoffLimit: 1
       # Delete the Job 48 h after it ends. kube_job_failed comes from the Job
@@ -106,6 +110,10 @@ spec:
                 # returning visitor rather than a brand-new one every week.
                 - name: CHROME_PROFILE
                   value: /data/chrome-profile
+                # Do nothing if the home store has a whole crawl from this time: one
+                # day, the 6 hours that a run can start late, and one more.
+                - name: SKIP_IF_CRAWLED_WITHIN
+                  value: "31h"
                 # The crawl exits, so Prometheus cannot scrape it; it pushes its
                 # outcome here instead. Unset would silently disable reporting,
                 # which the ColesCrawlMetricsMissing alert then catches.
