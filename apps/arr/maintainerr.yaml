@@ -35,7 +35,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: maintainerr
-          image: ghcr.io/maintainerr/maintainerr:latest@sha256:89dc965ed21a531b30580219ba3b9903bcc201427f8abf2efc5ff2b2ffec4e2f
+          image: ghcr.io/maintainerr/maintainerr:latest@sha256:3be85bcfa3512249f4f461f23d7650315a62f846ef5d3ed356b2aaeefc84460e
           resources:
             requests:
               cpu: 50m
