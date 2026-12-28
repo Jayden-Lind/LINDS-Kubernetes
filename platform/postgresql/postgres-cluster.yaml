@@ -44,7 +44,7 @@ spec:
   # CAUTION: A new build can bring a new pgvector, and Immich accepts only a
   # range of versions. Before a new digest, do the check in
   # platform/postgresql/README.md.
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:1bc76135bc5d85412cac6b921aa18999a65fc95ffb5e7232b4c60046c94f52ff
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c
   primaryUpdateMethod: switchover
   enableSuperuserAccess: true
   superuserSecret:
