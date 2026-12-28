@@ -53,7 +53,7 @@ spec:
             - name: configarr
               # Read the release notes before a new version: the Prowlarr part
               # is marked experimental.
-              image: ghcr.io/raydak-labs/configarr:1.44.2@sha256:e7dcbeaff38558c27da0f7544609912a75e7ec56cb8cbf32cb14f115d5cf0b27
+              image: ghcr.io/raydak-labs/configarr:1.45.0@sha256:6df9b909f174c0ecfa0670b42372332db9c06115c457343c67398826aaa32180
               imagePullPolicy: IfNotPresent
               # Configarr ends with "no error" also when an app failed, and
               # its STOP_ON_ERROR ends the run at the first app that fails.
