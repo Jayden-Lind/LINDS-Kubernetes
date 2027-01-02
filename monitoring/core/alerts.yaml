@@ -558,16 +558,14 @@ spec:
             summary: "catcrawl metrics are absent from the Pushgateway"
             description: "No catcrawl metrics are present on crawl day (Wednesday). The Pushgateway may have restarted and lost its state, and today's run has not repopulated it — the crawl alerts are blind until it does."
 
-    # catcrawl-coles is a weekly CronJob (0 5 * * 3,4: Thursday is a retry) that scrapes coles.com.au
-    # through a headless Chrome, because the mobile API it used to call is now
-    # blocked by Imperva. It reports its own outcome to the Pushgateway; the
-    # alerts that answer "did it run at all" come from kube-state-metrics
-    # instead, because a job that panics, is OOM-killed or never starts pushes
-    # nothing and cannot report on itself.
+    # catcrawl-coles is a weekly CronJob (0 5 * * 3,4: Thursday is a retry) that reads the
+    # API of the Coles app. It reports its own outcome to the Pushgateway; the alerts that
+    # answer "did it run at all" come from kube-state-metrics instead, because a job that
+    # panics, is OOM-killed or never starts pushes nothing and cannot report on itself.
     - name: catcrawl-coles
       rules:
         - alert: ColesCrawlBlocked
-          # Coles refuses the crawler: three pages in a row failed in the browser
+          # The API refuses the crawler, also with a new token
           # (catcrawl_coles_run_blocked). Alertmanager holds back the other alerts
           # of this group while this one fires
           # (monitoring/core/alertmanager-config.yaml).
@@ -582,27 +580,23 @@ spec:
             severity: warning
           annotations:
             summary: "Coles is refusing the crawler (store {{ $labels.store }})"
-            description: "The last Coles crawl stopped because pages kept failing in the browser, which is what the site's block pages do (\"Pardon Our Interruption\", or \"Request unsuccessful. Incapsula incident ID\"). Nothing in the cluster needs fixing; the weekly run tries again and resumes by itself once Coles stops refusing it. While this fires, the other Coles crawl alerts and KubeJobFailed for the Coles Jobs are held back. The run's log has what the site showed in shown_title, shown_url and shown_text."
+            description: "The last Coles crawl stopped because the API answered 401 or 403 three times in a row, each time with a new token. Nothing in the cluster needs fixing at once; the weekly run tries again. If it lasts for more than a week, the key or the headers of the app have probably changed: run `make live` in catcrawl-coles. While this fires, the other Coles crawl alerts and KubeJobFailed for the Coles Jobs are held back."
 
         - alert: ColesCrawlWrongStore
-          # Prices are for a store. If the site does not change the store, the
-          # pages are good pages of a different store.
-          # stores_wrong_store: a store was refused and nothing was written for it.
-          # The run fails also, so ColesCrawlJobFailed fires.
-          # pages_naming_another_store: a page named a different store. At the home
-          # store the pages are still recorded, so this is the only sign.
+          # Prices are for a store. If the API does not look at the store, its
+          # answers are good answers for a different one.
+          # stores_wrong_store: a regional store listed what the home store lists, at
+          # the same prices. Nothing was written for it, and the run fails also, so
+          # ColesCrawlJobFailed fires.
           expr: >-
-            (
-              catcrawl_coles_stores_wrong_store{job="catcrawl_coles"} > 0
-              or catcrawl_coles_pages_naming_another_store{job="catcrawl_coles"} > 0
-            )
+            catcrawl_coles_stores_wrong_store{job="catcrawl_coles"} > 0
             and (time() - catcrawl_coles_run_timestamp_seconds{job="catcrawl_coles"} < 86400)
           for: 5m
           labels:
             severity: warning
           annotations:
-            summary: "Coles answered for a different store than the one selected (store {{ $labels.store }})"
-            description: "In the last Coles crawl the site answered for a store other than the one selected: a store's whole listing repeated an earlier store's, or pages said they were rendered for another store. A store after the first is refused and nothing is recorded for it; the first store's pages are recorded anyway, so if this fires with no failed Job, the home store's prices may be another store's. Check the run's log for \"the site answered for a different store\" and \"rendered for another store\", and for pages_naming_store and pages_naming_another_store on \"store finished\"."
+            summary: "Coles answered for a different store than the one asked for (store {{ $labels.store }})"
+            description: "In the last Coles crawl a regional store had the range and the prices of the home store, so the API probably did not look at the store number. Nothing was recorded for that store or for the ones after it. Check the run's log for \"the API answered for a different store\", and run `make live` in catcrawl-coles."
 
         - alert: ColesCrawlJobFailed
           expr: kube_job_failed{namespace="default", job_name=~"catcrawl-col-scheduler-.*", condition="true"} == 1
@@ -611,7 +605,7 @@ spec:
             severity: critical
           annotations:
             summary: "catcrawl-coles job {{ $labels.job_name }} failed"
-            description: "The Coles CronJob failed. Check `kubectl logs -n default job/{{ $labels.job_name }}` — likely causes are Chromium failing to start, Imperva blocking the session outright, the database being unreachable, or a failed migration."
+            description: "The Coles CronJob failed. Check `kubectl logs -n default job/{{ $labels.job_name }}`: the line \"crawl failed\" has the causes. Likely ones are the API refusing the crawler or not answering, the database being unreachable, or a column that is missing in the database."
 
         - alert: ColesCrawlNotScheduled
           # The CronJob runs weekly; 8 days means a schedule was missed entirely.
@@ -679,7 +673,7 @@ spec:
             severity: warning
           annotations:
             summary: "catcrawl-coles captured far fewer products than usual (store {{ $labels.store }})"
-            description: "Last crawl saw {{ $value }} products, less than half its 60-day peak. The site's markup may have changed, or categories may be returning challenge pages instead of products."
+            description: "Last crawl saw {{ $value }} products, less than half its 60-day peak. The API may show less than it did, or categories may have failed."
 
         - alert: ColesCrawlPriceParseDegraded
           # If Coles renames its price field, each product is stored with no price
@@ -694,12 +688,11 @@ spec:
             severity: critical
           annotations:
             summary: "catcrawl-coles captured {{ $value | humanizePercentage }} of products without a price (store {{ $labels.store }})"
-            description: "More than 5% of products came back with no price. The site's JSON shape has probably changed and the mapper is silently reading absent values. Compare a live __NEXT_DATA__ payload against pkg/coleswww/testdata before the next run overwrites more rows."
+            description: "More than 5% of products came back with no price. The JSON of the API has probably changed and the mapper is silently reading absent values. Run `make live` in catcrawl-coles, and compare an answer with pkg/colesapi/testdata before the next run overwrites more rows."
 
         - alert: ColesCrawlBeingChallenged
-          # Being served interstitial challenges is how being blocked outright
-          # begins. This is the specific failure mode of scraping behind
-          # Imperva, and it shows up here well before the crawl starts failing.
+          # Requests that the API refuses or asks to make later come before it
+          # refuses the crawler for good.
           # Gated on push freshness for the reason spelled out under
           # CatcrawlProductsDropped: the Pushgateway re-serves the last push
           # to every scrape forever, so an ungated rule reading a weekly
@@ -712,8 +705,8 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: "catcrawl-coles was challenged on {{ $value | humanizePercentage }} of page loads (store {{ $labels.store }})"
-            description: "Imperva is challenging a large share of requests. The persisted Chrome profile may have lost its session, or the crawl rate may need slowing via CRAWL_MIN_DELAY_MS/CRAWL_MAX_DELAY_MS."
+            summary: "catcrawl-coles was refused or slowed down on {{ $value | humanizePercentage }} of its pages (store {{ $labels.store }})"
+            description: "The API refused a large share of the requests, or asked to make them later. The crawl may be too fast: slow it down with CRAWL_MIN_DELAY_MS and CRAWL_MAX_DELAY_MS."
 
         - alert: ColesCrawlMetricsMissing
           # Fires if the Pushgateway has no series of the crawl. Without it, the
